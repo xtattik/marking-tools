@@ -82,3 +82,12 @@ def test_build_pdfs_on_a_course_without_pdfs_is_a_named_error(tmp_path):
 
 
 SNAPSHOT = 'b0fae23400f5a0b0ae51f3f6badb3a237e965786c763c8570559cdf11c9ea4b4'  # render_print_html output before the front page existed
+
+
+@pytest.mark.parametrize('topics', [None, 'content/sec.yaml'])
+def test_topics_that_are_not_a_list_are_a_named_error(tmp_path, topics):
+    root = tmp_path / 'c'
+    make_project(root)
+    write_course(root, pdfs=[{'name': 'all', 'title': 'All', 'syllabus': 'fx', 'topics': topics}])
+    with pytest.raises(RubricError, match="entry 1.*topics"):
+        publish.build_pdfs(course_mod.load_course(root), log=lambda m: None, printer=lambda *a: None)

@@ -206,6 +206,8 @@ def build_pdfs(course, log, printer=print_if_changed):
         for key in ('name', 'title', 'syllabus', 'topics'):
             if not isinstance(entry, dict) or key not in entry:
                 raise RubricError(f"course.yaml pdfs: entry {n} is missing '{key}'")
+        if not isinstance(entry['topics'], list) or not all(isinstance(x, str) for x in entry['topics']):
+            raise RubricError(f"course.yaml pdfs: entry {n} topics must be a list of sheet files (use [] when there are none yet)")
     front = _front(course)
     loaded = []
     for entry in entries:
