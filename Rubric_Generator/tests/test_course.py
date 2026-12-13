@@ -77,3 +77,10 @@ def test_print_header_uses_caption(tmp_path):
     sheet = model.load_sheet(tmp_path / 'p' / definition['topics'][0], syllabus)
     html = site.render_print_html('T', [sheet], course.ladder, 'intro')
     assert 'Beyond Stage 5' in html and 'Band' not in html
+
+
+def test_a_relative_course_folder_is_made_absolute(tmp_path, monkeypatch):
+    make_course(tmp_path / 'c')
+    monkeypatch.chdir(tmp_path)
+    course = course_mod.load_course('c')
+    assert course.dir.is_absolute() and course.dir == (tmp_path / 'c').resolve()

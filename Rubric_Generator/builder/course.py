@@ -51,7 +51,7 @@ def _levels(levels):
 
 
 def load_course(course_dir):
-    course_dir = Path(course_dir)
+    course_dir = Path(course_dir).resolve()
     data = _yaml(course_dir / 'course.yaml', 'course.yaml')
     for key in ('name', 'ladder', 'levels'):
         if key not in data:
