@@ -121,7 +121,7 @@ def add_language_guide(wb, data, ladder):
         text = data['levels'][info['key']]
         _put(ws, row, 1, info['name'], widths, bold=True, fill=LEVEL_FILLS[info['key']])
         _put(ws, row, 2, text, widths)
-        _put(ws, row, 3, f"{info['grade']} · {info['band']}", widths)
+        _put(ws, row, 3, f"{info['grade']} · {info['caption']}", widths)
         ws.row_dimensions[row].height = _height([(text, widths['B'])])
         row += 1
     row += 1

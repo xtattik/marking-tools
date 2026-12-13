@@ -67,7 +67,7 @@ def _header_rows(ws, first_row, ladder):
     for col, level in enumerate(LEVELS, start=2):
         info = names[level]
         ws.cell(first_row, col, info['name'])
-        ws.cell(first_row + 1, col, f"{info['grade']} · {info['band']}")
+        ws.cell(first_row + 1, col, f"{info['grade']} · {info['caption']}")
     for r, (size, bold) in enumerate(((11, True), (9, False))):
         for col in range(1, 8):
             cell = ws.cell(first_row + r, col)

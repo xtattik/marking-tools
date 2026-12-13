@@ -70,7 +70,7 @@ def test_unreadable_yaml_is_a_rubric_error(tmp_path):
 
 def test_the_ladder_file_has_six_levels_and_verbs_for_each():
     ladder = model.load_ladder(model.LADDER_PATH)
-    assert [(l['key'], l['name'], l['grade'], l['band']) for l in ladder['levels']] == [
+    assert [(l['key'], l['name'], l['grade'], l['caption']) for l in ladder['levels']] == [
         ('emerging', 'Emerging', 'E', 'Band 2'), ('developing', 'Developing', 'D', 'Band 3'),
         ('competent', 'Competent', 'C', 'Band 4'), ('proficient', 'Proficient', 'B', 'Band 5'),
         ('mastery', 'Mastery', 'A', 'Band 6'), ('extending', 'Extending', 'A+', 'Beyond Stage 6')]

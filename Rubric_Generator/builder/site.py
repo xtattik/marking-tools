@@ -52,7 +52,7 @@ def render_sheets_markdown(sheets, ladder, pdf_href=None):
         out.append(f'??? abstract "{sheet.title}"\n')
         for key in LEVELS:
             info = levels[key]
-            out.append(f'    === "{info["name"]} · {info["band"]}"\n')
+            out.append(f'    === "{info["name"]} · {info["caption"]}"\n')
             for row in ROWS:
                 out.append(f'        **{ROW_TITLES[row]}**\n')
                 out.extend(f'        - {escape(b.text)}' for b in sheet.cells[(key, row)])
@@ -103,7 +103,7 @@ def render_print_html(title, sheets, ladder, intro):
     levels = _levels(ladder)
     head = ''.join(
         f'<th class="level {key}" style="background:#{LEVEL_FILLS[key]}">{escape_html(levels[key]["name"])}'
-        f' ({escape_html(levels[key]["grade"])})<br><small>{escape_html(levels[key]["band"])}</small></th>' for key in LEVELS)
+        f' ({escape_html(levels[key]["grade"])})<br><small>{escape_html(levels[key]["caption"])}</small></th>' for key in LEVELS)
     parts = [f'<!DOCTYPE html><html><head><meta charset="utf-8"><title>{escape_html(title)}</title><style>{_CSS}</style></head><body>']
     for sheet in sheets:
         parts.append(f'<section><h1>{escape_html(sheet.title)}</h1><p class="intro">{escape_html(intro)}</p>')
