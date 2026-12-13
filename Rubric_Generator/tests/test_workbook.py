@@ -4,9 +4,9 @@ import pytest
 import yaml
 from openpyxl import load_workbook
 
-import build
+import rubrics
 from builder import model, workbook
-from helpers import LEVELS, deep, make_project, skill_sheet, topic_sheet, write_yaml
+from helpers import LEVELS, deep, make_project, skill_sheet, topic_sheet, write_course, write_yaml
 
 FILLS = ['F2F2F2', 'DCEBF7', 'B9D8EE', '8FC1E3', '5FA5D3', 'D9C2EA']
 NAMES = ['Emerging', 'Developing', 'Competent', 'Proficient', 'Mastery', 'Extending']
@@ -162,7 +162,7 @@ def test_the_command_line_builds_a_named_workbook(tmp_path, capsys):
     definition = make_project(root)
     (root / 'workbooks').mkdir()
     write_yaml(root / 'workbooks' / 'fx.yaml', definition)
-    assert build.main(['fx'], root=root) == 0
+    assert rubrics.main(['workbook', str(write_course(root)), 'fx']) == 0
     assert (root / 'out' / 'Fixture Rubrics.xlsx').exists()
     assert 'Fixture Rubrics.xlsx' in capsys.readouterr().out
 
@@ -174,14 +174,14 @@ def test_the_command_line_reports_errors_without_a_traceback(tmp_path, capsys):
     definition = make_project(root, topic=data)
     (root / 'workbooks').mkdir()
     write_yaml(root / 'workbooks' / 'fx.yaml', definition)
-    assert build.main(['fx'], root=root) == 1
+    assert rubrics.main(['workbook', str(write_course(root)), 'fx']) == 1
     captured = capsys.readouterr()
     assert 'sheet sec / competent / knowledge / bullet 2' in captured.err and 'Traceback' not in captured.err
     assert not (root / 'out').exists() or list((root / 'out').iterdir()) == []
 
 
 def test_the_command_line_names_a_missing_definition(tmp_path, capsys):
-    assert build.main(['nope'], root=tmp_path) == 1
+    assert rubrics.main(['workbook', str(write_course(tmp_path)), 'nope']) == 1
     assert 'nope' in capsys.readouterr().err
 
 
@@ -230,7 +230,7 @@ def test_skills_in_the_wrong_order_or_twice_stop_the_build(tmp_path):
 def test_a_workbook_definition_that_is_not_a_mapping_is_a_named_error(tmp_path, capsys, content):
     (tmp_path / 'workbooks').mkdir()
     (tmp_path / 'workbooks' / 'fx.yaml').write_text(content, encoding='utf-8')
-    assert build.main(['fx'], root=tmp_path) == 1
+    assert rubrics.main(['workbook', str(write_course(tmp_path)), 'fx']) == 1
     err = capsys.readouterr().err
     assert 'fx' in err and 'Traceback' not in err and 'Excel' not in err
 
@@ -241,7 +241,7 @@ def test_a_mistyped_syllabus_name_does_not_blame_excel(tmp_path, capsys):
     definition['syllabus'] = 'no-such-syllabus'
     (root / 'workbooks').mkdir()
     write_yaml(root / 'workbooks' / 'fx.yaml', definition)
-    assert build.main(['fx'], root=root) == 1
+    assert rubrics.main(['workbook', str(write_course(root)), 'fx']) == 1
     err = capsys.readouterr().err
     assert 'no-such-syllabus' in err and 'Excel' not in err
 

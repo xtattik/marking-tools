@@ -1,79 +1,68 @@
-"""Publish the rubrics on the website.
-
-    venv/Scripts/python.exe rubrics/build_site.py            # rewrite the page blocks and print the PDFs
-    venv/Scripts/python.exe rubrics/build_site.py --no-pdf   # page blocks only
-
-Reads rubrics/site.yaml. Every block is rewritten between markers, so running it twice changes nothing.
-"""
+"""Publish a course's rubrics: website blocks (build_site) and print-ready PDFs."""
 import hashlib
 import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from builder import checks, model, pages, site, workbook  # noqa: E402
-from builder.model import RubricError  # noqa: E402
-
-ROOT = Path(__file__).resolve().parent
-DOCS = ROOT.parent / 'docs'
-PDF_DIR = 'downloads/rubrics'
-
-
+from builder import checks, model, pages, site, workbook
+from builder.model import RubricError
 def _rel(target, start_dir):
     return os.path.relpath(target, start_dir).replace(os.sep, '/')
 
 
-def _load_config(root):
-    path = root / 'site.yaml'
-    try:
-        config = yaml.safe_load(path.read_text(encoding='utf-8'))
-    except (OSError, yaml.YAMLError) as exc:
-        raise RubricError(f'site.yaml: could not read it ({exc})') from None
-    if not isinstance(config, dict) or not isinstance(config.get('skills'), dict) or not isinstance(config.get('units'), list):
-        raise RubricError('site.yaml: needs a skills section and a list of units')
-    for key in ('title', 'source', 'syllabus', 'pages', 'pdf'):
-        if key not in config['skills']:
-            raise RubricError(f"site.yaml: skills is missing '{key}'")
+def _load_config(course):
+    config = course.site
+    if config is None:
+        raise RubricError('course.yaml: has no site settings, so there is no website to publish to (use the pdf command)')
+    if not isinstance(config, dict) or not isinstance(config.get('units'), list) or not isinstance(config.get('docs'), str):
+        raise RubricError('course.yaml site: needs docs (a folder, relative to the course) and a list of units')
+    if config.get('skills') is not None:
+        if not isinstance(config['skills'], dict):
+            raise RubricError('course.yaml site: skills must be a mapping')
+        for key in ('title', 'source', 'syllabus', 'pages', 'pdf'):
+            if key not in config['skills']:
+                raise RubricError(f"course.yaml site: skills is missing '{key}'")
     for n, unit in enumerate(config['units'], 1):
         for key in ('name', 'subject', 'year', 'syllabus', 'page', 'topics', 'pdf'):
             if not isinstance(unit, dict) or key not in unit:
-                raise RubricError(f"site.yaml: unit {n} is missing '{key}'")
+                raise RubricError(f"course.yaml site: unit {n} is missing '{key}'")
     problems = []
     for unit in config['units']:
         if unit['year'] not in (11, 12):
-            problems.append(f"site.yaml: unit '{unit['name']}' has year {unit['year']}; use 11 or 12")
-    pages_used = [e['page'] for e in config['skills']['pages']] + [u['page'] for u in config['units']]
+            problems.append(f"course.yaml site: unit '{unit['name']}' has year {unit['year']}; use 11 or 12")
+    skills = config.get('skills') or {}
+    pages_used = [e['page'] for e in skills.get('pages', [])] + [u['page'] for u in config['units']]
     for value in dict.fromkeys(pages_used):
         if pages_used.count(value) > 1:
-            problems.append(f"site.yaml: the page '{value}' is used by more than one unit or skills entry")
-    pdfs_used = [config['skills']['pdf']] + [u['pdf'] for u in config['units']]
+            problems.append(f"course.yaml site: the page '{value}' is used by more than one unit or skills entry")
+    pdfs_used = ([skills['pdf']] if skills else []) + [u['pdf'] for u in config['units']]
     for value in dict.fromkeys(pdfs_used):
         if pdfs_used.count(value) > 1:
-            problems.append(f"site.yaml: the pdf name '{value}' is used by more than one unit")
+            problems.append(f"course.yaml site: the pdf name '{value}' is used by more than one unit")
     if problems:
         raise RubricError('\n'.join(problems))
     config.setdefault('resources_page', 'resources/index.md')
+    config.setdefault('pdf_dir', 'downloads/rubrics')
+    config.setdefault('hashes', 'pdf-hashes.json')
     return config
 
 
 def _syllabus(root, name):
     path = root / 'syllabus' / f'{name}.yaml'
     if not path.exists():
-        raise RubricError(f"site.yaml: no syllabus file called '{name}' (looked for {path})")
+        raise RubricError(f"course.yaml: no syllabus file called '{name}' (looked for {path})")
     return yaml.safe_load(path.read_text(encoding='utf-8'))
 
 
 def _read_page(docs, rel):
     path = docs / rel
     if not path.exists():
-        raise RubricError(f'site.yaml: the page {rel} does not exist under {docs}')
+        raise RubricError(f'course.yaml site: the page {rel} does not exist under {docs}')
     return path, path.read_text(encoding='utf-8')
 
 
@@ -104,7 +93,7 @@ def print_pdf(html, pdf_path):
         raise RubricError(f'the browser did not produce {pdf_path}')
 
 
-def _print_if_changed(html, pdf_path, hashes):
+def print_if_changed(html, pdf_path, hashes):
     """Chrome writes a fresh timestamp each time, so only print when the content changed (or the PDF is missing)."""
     digest = hashlib.sha256(html.encode('utf-8')).hexdigest()
     if not pdf_path.exists() or hashes.get(pdf_path.name) != digest:
@@ -114,7 +103,7 @@ def _print_if_changed(html, pdf_path, hashes):
 
 def _validate(skills, skills_syllabus, skills_source, units, ladder, log):
     """The same writing and coverage checks as the Excel build, so a bad bullet can never be published."""
-    problems = workbook._skill_set_problems(skills, skills_syllabus, skills_source)
+    problems = workbook._skill_set_problems(skills, skills_syllabus, skills_source) if skills_syllabus else []
     problems += model.validate_syllabus(skills_syllabus) if skills_syllabus else []
     for _unit, syllabus, _sheets in units:
         problems += model.validate_syllabus(syllabus)
@@ -133,23 +122,7 @@ def _validate(skills, skills_syllabus, skills_source, units, ladder, log):
         raise RubricError(f'{len(problems)} problem(s) found, nothing published:\n' + '\n'.join(problems))
 
 
-def build(root, docs, pdf, log):
-    config = _load_config(root)
-    ladder = model.load_ladder(root / 'ladder.yaml')
-    written, groups = [], {'Skills': [], 'Year 11': [], 'Year 12': []}
-    manifest = root / 'pdf-hashes.json'
-    hashes = json.loads(manifest.read_text(encoding='utf-8')) if manifest.exists() else {}
-    pdf_dir = docs / PDF_DIR
-
-    skills_cfg = config['skills']
-    skills_syllabus = _syllabus(root, skills_cfg['syllabus'])
-    skills = model.load_skills(root / skills_cfg['source'], skills_syllabus)
-    loaded = []
-    for unit in config['units']:
-        syllabus = _syllabus(root, unit['syllabus'])
-        loaded.append((unit, syllabus, [model.load_sheet(root / topic, syllabus) for topic in unit['topics']]))
-    _validate(skills, skills_syllabus, skills_cfg['source'], loaded, ladder, log)
-
+def _publish_skills(skills_cfg, skills, ladder, docs, pdf_dir, pdf, hashes, written, groups):
     skills_pdf = pdf_dir / f"{skills_cfg['pdf']}.pdf"
     for entry in skills_cfg['pages']:
         path, text = _read_page(docs, entry['page'])
@@ -157,8 +130,31 @@ def build(root, docs, pdf, log):
         _write(path, pages.set_block(text, pages.unit_block(md)), written)
         groups['Skills'].append({'label': f"{entry['subject']}: {skills_cfg['title']}", 'page': path, 'pdf': skills_pdf})
     if pdf:
-        _print_if_changed(site.render_print_html(skills_cfg['title'], skills, ladder, pages.INTRO), skills_pdf, hashes)
+        print_if_changed(site.render_print_html(skills_cfg['title'], skills, ladder, pages.INTRO), skills_pdf, hashes)
         written.append(skills_pdf)
+
+
+def build_site(course, pdf, log):
+    root = course.dir
+    config = _load_config(course)
+    docs = (root / config['docs']).resolve()
+    ladder = course.ladder
+    written, groups = [], {'Skills': [], 'Year 11': [], 'Year 12': []}
+    manifest = root / config['hashes']
+    hashes = json.loads(manifest.read_text(encoding='utf-8')) if manifest.exists() else {}
+    pdf_dir = docs / config['pdf_dir']
+
+    skills_cfg = config.get('skills')
+    skills_syllabus = _syllabus(root, skills_cfg['syllabus']) if skills_cfg else None
+    skills = model.load_skills(root / skills_cfg['source'], skills_syllabus) if skills_cfg else []
+    loaded = []
+    for unit in config['units']:
+        syllabus = _syllabus(root, unit['syllabus'])
+        loaded.append((unit, syllabus, [model.load_sheet(root / topic, syllabus) for topic in unit['topics']]))
+    _validate(skills, skills_syllabus, skills_cfg['source'] if skills_cfg else None, loaded, ladder, log)
+
+    if skills_cfg:
+        _publish_skills(skills_cfg, skills, ladder, docs, pdf_dir, pdf, hashes, written, groups)
 
     for unit, syllabus, sheets in loaded:
         unit_pdf = pdf_dir / f"{unit['pdf']}.pdf"
@@ -174,7 +170,7 @@ def build(root, docs, pdf, log):
         group = f"Year {unit['year']}"
         groups[group].append({'label': f"{unit['subject']}: {unit['name']}", 'page': path, 'pdf': unit_pdf})
         if pdf:
-            _print_if_changed(site.render_print_html(f"{unit['subject']} Year {unit['year']}: {unit['name']}", sheets, ladder, pages.INTRO), unit_pdf, hashes)
+            print_if_changed(site.render_print_html(f"{unit['subject']} Year {unit['year']}: {unit['name']}", sheets, ladder, pages.INTRO), unit_pdf, hashes)
             written.append(unit_pdf)
 
     if pdf:
@@ -187,25 +183,3 @@ def build(root, docs, pdf, log):
         log(f'wrote {path}')
     return written
 
-
-def main(argv, root=ROOT, docs=DOCS, pdf=None):
-    argv = list(argv)
-    if pdf is None:
-        pdf = '--no-pdf' not in argv
-    try:
-        build(Path(root), Path(docs), pdf, log=print)
-    except RubricError as error:
-        print(error, file=sys.stderr)
-        return 1
-    except PermissionError as error:
-        print(f'could not write a file: {error} (is a PDF open in a viewer? close it and try again)', file=sys.stderr)
-        return 1
-    except (OSError, KeyError, yaml.YAMLError, subprocess.SubprocessError) as error:
-        print(f'could not publish the rubrics: {error!r}', file=sys.stderr)
-        return 1
-    return 0
-
-
-if __name__ == '__main__':
-    sys.stdout.reconfigure(encoding='utf-8')
-    sys.exit(main(sys.argv[1:]))

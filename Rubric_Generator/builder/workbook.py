@@ -156,13 +156,13 @@ def add_topic_sheet(wb, sheet, ladder, skill_titles):
     return ws
 
 
-def build_workbook(definition, root, out_dir, log=print):
+def build_workbook(definition, root, out_dir, log=print, ladder=None):
     root, out_dir = Path(root), Path(out_dir)
     syllabus_path = root / 'syllabus' / f"{definition['syllabus']}.yaml"
     if not syllabus_path.exists():
         raise RubricError(f"no syllabus file called '{definition['syllabus']}' (looked for {syllabus_path})")
     syllabus = yaml.safe_load(syllabus_path.read_text(encoding='utf-8'))
-    ladder = model.load_ladder()
+    ladder = ladder or model.load_ladder()
     skills = model.load_skills(root / definition['skills'], syllabus) if definition.get('skills') else []
     topics = [model.load_sheet(root / path, syllabus) for path in definition['topics']]
     problems = model.validate_syllabus(syllabus)

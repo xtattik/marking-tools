@@ -1,5 +1,6 @@
 """Small builders shared by the rubric tests."""
 import copy
+from pathlib import Path
 
 import yaml
 
@@ -75,3 +76,17 @@ def make_project(root, topic=None, skills=None, title='Fixture Rubrics'):
     write_yaml(root / 'content' / 'ws.yaml', {'skills': skills or [skill_sheet('skill-a'), skill_sheet('skill-b', ('ws2-01',))]})
     write_yaml(root / 'content' / 'sec.yaml', topic or topic_sheet())
     return {'title': title, 'syllabus': 'fx', 'skills': 'content/ws.yaml', 'topics': ['content/sec.yaml']}
+
+
+BASE_LADDER = Path(__file__).resolve().parent.parent / 'base-ladder.yaml'
+
+
+def write_course(root, **extra):
+    """Write course.yaml and a verbs-only ladder.yaml under `root`, using the base ladder's levels and verbs."""
+    base = yaml.safe_load(BASE_LADDER.read_text(encoding='utf-8'))
+    root.mkdir(parents=True, exist_ok=True)
+    write_yaml(root / 'ladder.yaml', {'verbs': base['verbs']})
+    data = {'name': 'Fixture Course', 'ladder': 'ladder.yaml', 'levels': base['levels']}
+    data.update(extra)
+    write_yaml(root / 'course.yaml', data)
+    return root
