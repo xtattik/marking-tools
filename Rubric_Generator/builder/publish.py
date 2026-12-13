@@ -183,3 +183,46 @@ def build_site(course, pdf, log):
         log(f'wrote {path}')
     return written
 
+
+
+def _front(course):
+    front = course.front_page
+    if front is None:
+        return None
+    if not isinstance(front, dict) or not isinstance(front.get('intro'), str) or not isinstance(front.get('levels'), dict):
+        raise RubricError('course.yaml front_page: needs intro (text) and levels (one line per level)')
+    missing = [key for key in model.LEVELS if not isinstance(front['levels'].get(key), str)]
+    if missing:
+        raise RubricError(f"course.yaml front_page: levels is missing {', '.join(missing)}")
+    return front
+
+
+def build_pdfs(course, log, printer=print_if_changed):
+    """Check every sheet named in course.yaml's pdfs list, then print one PDF per entry into <course>/out/."""
+    entries = course.pdfs
+    if not isinstance(entries, list) or not entries:
+        raise RubricError('course.yaml: has no pdfs list, so there is nothing to print')
+    for n, entry in enumerate(entries, 1):
+        for key in ('name', 'title', 'syllabus', 'topics'):
+            if not isinstance(entry, dict) or key not in entry:
+                raise RubricError(f"course.yaml pdfs: entry {n} is missing '{key}'")
+    front = _front(course)
+    loaded = []
+    for entry in entries:
+        syllabus = _syllabus(course.dir, entry['syllabus'])
+        loaded.append((entry, syllabus, [model.load_sheet(course.dir / topic, syllabus) for topic in entry['topics']]))
+    _validate([], None, None, loaded, course.ladder, log)
+    manifest = course.dir / 'pdf-hashes.json'
+    hashes = json.loads(manifest.read_text(encoding='utf-8')) if manifest.exists() else {}
+    written = []
+    for entry, _syllabus_data, sheets in loaded:
+        if not sheets:
+            log(f"{entry['name']}: no sheets yet, skipped")
+            continue
+        path = course.dir / 'out' / f"{entry['name']}.pdf"
+        printer(site.render_print_html(entry['title'], sheets, course.ladder, pages.INTRO, front=front), path, hashes)
+        written.append(path)
+        log(f'wrote {path}')
+    if written:
+        manifest.write_text(json.dumps(hashes, indent=1, sort_keys=True) + '\n', encoding='utf-8', newline='\n')
+    return written

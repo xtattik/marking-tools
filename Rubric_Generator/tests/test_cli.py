@@ -22,3 +22,10 @@ def test_site_on_a_course_without_site_settings_is_a_named_error(tmp_path, capsy
     write_course(tmp_path)
     assert rubrics.main(['site', str(tmp_path), '--no-pdf']) == 1
     assert 'site' in capsys.readouterr().err
+
+
+def test_pdf_on_a_course_without_pdfs_returns_1_with_message(tmp_path, capsys):
+    write_course(tmp_path)
+    assert rubrics.main(['pdf', str(tmp_path)]) == 1
+    err = capsys.readouterr().err
+    assert 'pdfs' in err and 'Traceback' not in err

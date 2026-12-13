@@ -99,12 +99,24 @@ def font_size_for(sheet):
     return SIZES[-1]
 
 
-def render_print_html(title, sheets, ladder, intro):
+def _front_page(title, front, levels):
+    """A first page: the title, how to read the rubrics, and one row per level with its caption and description."""
+    rows = ''.join(
+        f'<tr><td class="level" style="background:#{LEVEL_FILLS[key]}"><b>{escape_html(levels[key]["name"])} ({escape_html(levels[key]["grade"])})</b></td>'
+        f'<td>{escape_html(levels[key]["caption"])}</td><td>{escape_html(front["levels"][key])}</td></tr>' for key in LEVELS)
+    return (f'<section><h1>{escape_html(title)}</h1><p class="intro">{escape_html(front["intro"])}</p>'
+            f'<table style="font-size:10pt"><thead><tr><th>Level</th><th>In a word</th><th>What it looks like</th></tr></thead>'
+            f'<tbody>{rows}</tbody></table></section>')
+
+
+def render_print_html(title, sheets, ladder, intro, front=None):
     levels = _levels(ladder)
     head = ''.join(
         f'<th class="level {key}" style="background:#{LEVEL_FILLS[key]}">{escape_html(levels[key]["name"])}'
         f' ({escape_html(levels[key]["grade"])})<br><small>{escape_html(levels[key]["caption"])}</small></th>' for key in LEVELS)
     parts = [f'<!DOCTYPE html><html><head><meta charset="utf-8"><title>{escape_html(title)}</title><style>{_CSS}</style></head><body>']
+    if front:
+        parts.append(_front_page(title, front, levels))
     for sheet in sheets:
         parts.append(f'<section><h1>{escape_html(sheet.title)}</h1><p class="intro">{escape_html(intro)}</p>')
         parts.append(f'<table style="font-size:{font_size_for(sheet)}pt"><thead><tr><th class="label"></th>{head}</tr></thead><tbody>')
