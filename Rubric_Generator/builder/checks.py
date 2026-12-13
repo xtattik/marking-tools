@@ -25,6 +25,12 @@ def _points(sheet, syllabus):
     return next(s for s in syllabus['skills'] if s['id'] == sheet.id)['points']
 
 
+def _also(sheet, syllabus):
+    if sheet.kind != 'topic':
+        return []
+    return next(s for s in syllabus['sections'] if s['id'] == sheet.id).get('also', [])
+
+
 def _first_verb(text):
     match = re.match(r'I can ([A-Za-z’\'-]+)', text)
     return match[1].lower() if match else None
@@ -33,7 +39,7 @@ def _first_verb(text):
 def check_sheet(sheet, syllabus, ladder):
     report = Report()
     points = _points(sheet, syllabus)
-    point_ids = {p['id'] for p in points}
+    point_ids = {p['id'] for p in points} | set(_also(sheet, syllabus))
     covered = set()
     seen = {}
     for level in LEVELS:

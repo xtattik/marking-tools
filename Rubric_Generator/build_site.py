@@ -115,6 +115,9 @@ def _print_if_changed(html, pdf_path, hashes):
 def _validate(skills, skills_syllabus, skills_source, units, ladder, log):
     """The same writing and coverage checks as the Excel build, so a bad bullet can never be published."""
     problems = workbook._skill_set_problems(skills, skills_syllabus, skills_source)
+    problems += model.validate_syllabus(skills_syllabus) if skills_syllabus else []
+    for _unit, syllabus, _sheets in units:
+        problems += model.validate_syllabus(syllabus)
     for sheet in skills:
         report = checks.check_sheet(sheet, skills_syllabus, ladder)
         problems += report.errors

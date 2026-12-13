@@ -100,7 +100,7 @@ def _sheet(data, syllabus, source):
     for key in data:
         if key not in allowed:
             raise RubricError(f"sheet {sid}: unknown key '{key}' (expected {', '.join(sorted(allowed))})")
-    skill_ids = {s['id']: s for s in syllabus['skills']}
+    skill_ids = {s['id']: s for s in syllabus.get('skills', [])}
     if has_sheet:
         section = next((s for s in syllabus['sections'] if s['id'] == sid), None)
         if section is None:
@@ -130,3 +130,16 @@ def load_skills(path, syllabus):
     if set(data) != {'skills'} or not isinstance(data['skills'], list):
         raise RubricError(f"sheet {source}: the file must hold one list called 'skills'")
     return [_sheet(item if isinstance(item, dict) else {}, syllabus, source) for item in data['skills']]
+
+
+def validate_syllabus(syllabus):
+    """Problems with a syllabus file's shared points: each `also` id must be a home point of a different section."""
+    home = {p['id']: s['id'] for s in syllabus.get('sections', []) for p in s.get('points', [])}
+    problems = []
+    for section in syllabus.get('sections', []):
+        for pid in section.get('also', []):
+            if pid not in home:
+                problems.append(f"syllabus section {section['id']}: also lists {pid}, which is not a content point of any section")
+            elif home[pid] == section['id']:
+                problems.append(f"syllabus section {section['id']}: also lists {pid}, which is already one of its own points")
+    return problems

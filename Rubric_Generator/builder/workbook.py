@@ -163,20 +163,23 @@ def build_workbook(definition, root, out_dir, log=print):
         raise RubricError(f"no syllabus file called '{definition['syllabus']}' (looked for {syllabus_path})")
     syllabus = yaml.safe_load(syllabus_path.read_text(encoding='utf-8'))
     ladder = model.load_ladder()
-    skills = model.load_skills(root / definition['skills'], syllabus)
+    skills = model.load_skills(root / definition['skills'], syllabus) if definition.get('skills') else []
     topics = [model.load_sheet(root / path, syllabus) for path in definition['topics']]
-    problems = _skill_set_problems(skills, syllabus, definition['skills'])
+    problems = model.validate_syllabus(syllabus)
+    if definition.get('skills'):
+        problems += _skill_set_problems(skills, syllabus, definition['skills'])
     front_data = front.load_front(root / definition['front']) if definition.get('front') else None
     for sheet in skills + topics:
         problems.extend(_problems(sheet, syllabus, ladder, log))
     if problems:
         raise RubricError(f'{len(problems)} problem(s) found, no workbook written:\n' + '\n'.join(problems))
-    skill_titles = {s['id']: s['title'] for s in syllabus['skills']}
+    skill_titles = {s['id']: s['title'] for s in syllabus.get('skills', [])}
     wb = Workbook()
     wb.remove(wb.active)
     if definition.get('front'):
         front.add_front_sheets(wb, definition['title'], front_data, syllabus, ladder, skills, topics)
-    add_skills_sheet(wb, skills, ladder)
+    if skills:
+        add_skills_sheet(wb, skills, ladder)
     for sheet in topics:
         add_topic_sheet(wb, sheet, ladder, skill_titles)
     out_dir.mkdir(parents=True, exist_ok=True)

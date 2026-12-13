@@ -174,3 +174,68 @@ def test_top_level_verbs_warn_below_their_level(tmp_path, verb, level, row):
 def test_propose_and_critique_warn_at_competent_application_too(tmp_path, verb):
     report = run(tmp_path, with_text(topic_sheet(), 'competent', 'application', 0, f'I can {verb} an idea about application'))
     assert len(report.warnings) == 1 and verb in report.warnings[0]
+
+
+def _also_syllabus():
+    syl = deep(SYLLABUS)
+    syl['sections'].append({'id': 'other', 'title': 'Other', 'outcome': 'PY-11-02', 'outcome_text': 'x', 'page': 'o.md',
+                            'points': [{'id': 'ot-01', 'text': 'Other point'}]})
+    syl['sections'][0]['also'] = ['ot-01']
+    return syl
+
+
+def _sheet_with(covers_first, syllabus, tmp_path):
+    data = topic_sheet()
+    data['levels']['emerging']['knowledge'][0]['covers'] = list(covers_first)
+    return model.load_sheet(write_yaml(tmp_path / 'sec.yaml', data), syllabus)
+
+
+def test_also_point_may_be_cited_without_error(tmp_path):
+    syl = _also_syllabus()
+    report = checks.check_sheet(_sheet_with(['sc-01', 'sc-02', 'ot-01'], syl, tmp_path), syl, LADDER)
+    assert report.errors == []
+
+
+def test_also_point_need_not_be_covered(tmp_path):
+    syl = _also_syllabus()
+    report = checks.check_sheet(_sheet_with(['sc-01', 'sc-02'], syl, tmp_path), syl, LADDER)
+    assert report.errors == []
+
+
+def test_home_point_still_must_be_covered(tmp_path):
+    syl = _also_syllabus()
+    report = checks.check_sheet(_sheet_with(['sc-01', 'ot-01'], syl, tmp_path), syl, LADDER)
+    assert any('sc-02' in e for e in report.errors)
+
+
+def test_unknown_also_id_in_syllabus_is_an_error():
+    syl = _also_syllabus()
+    syl['sections'][0]['also'] = ['zz-99']
+    problems = model.validate_syllabus(syl)
+    assert any('zz-99' in p and 'sec' in p for p in problems)
+
+
+def test_also_pointing_at_own_section_is_an_error():
+    syl = _also_syllabus()
+    syl['sections'][0]['also'] = ['sc-01']
+    assert any('sc-01' in p for p in model.validate_syllabus(syl))
+
+
+def test_a_valid_syllabus_has_no_problems():
+    assert model.validate_syllabus(_also_syllabus()) == []
+
+
+def test_covers_unknown_id_names_sheet_and_bullet(tmp_path):
+    syl = _also_syllabus()
+    report = checks.check_sheet(_sheet_with(['sc-01', 'sc-02', 'qq-07'], syl, tmp_path), syl, LADDER)
+    assert any('sheet sec / emerging / knowledge / bullet 1' in e and 'qq-07' in e for e in report.errors)
+
+
+def test_syllabus_without_skills_loads_topic_sheets(tmp_path):
+    syl = deep(SYLLABUS)
+    del syl['skills']
+    data = topic_sheet()
+    del data['skills'], data['practicals']
+    sheet = model.load_sheet(write_yaml(tmp_path / 'sec.yaml', data), syl)
+    assert sheet.skills == [] and sheet.practicals is None
+    assert checks.check_sheet(sheet, syl, LADDER).errors == []

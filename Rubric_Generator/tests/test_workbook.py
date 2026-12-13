@@ -244,3 +244,19 @@ def test_a_mistyped_syllabus_name_does_not_blame_excel(tmp_path, capsys):
     assert build.main(['fx'], root=root) == 1
     err = capsys.readouterr().err
     assert 'no-such-syllabus' in err and 'Excel' not in err
+
+
+def test_a_workbook_without_a_skills_file_has_only_topic_sheets(tmp_path):
+    definition = make_project(tmp_path)
+    del definition['skills']
+    path = workbook.build_workbook(definition, tmp_path, tmp_path / 'out', log=lambda m: None)
+    assert load_workbook(path).sheetnames == ['Sec']
+
+
+def test_a_bad_also_id_stops_the_workbook(tmp_path):
+    definition = make_project(tmp_path)
+    syl = yaml.safe_load((tmp_path / 'syllabus' / 'fx.yaml').read_text(encoding='utf-8'))
+    syl['sections'][0]['also'] = ['zz-99']
+    write_yaml(tmp_path / 'syllabus' / 'fx.yaml', syl)
+    with pytest.raises(model.RubricError, match='zz-99'):
+        workbook.build_workbook(definition, tmp_path, tmp_path / 'out', log=lambda m: None)
