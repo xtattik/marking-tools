@@ -61,7 +61,12 @@ def load_course(course_dir):
         raise RubricError(f"{data['ladder']}: must not hold levels (they belong in course.yaml)")
     if not isinstance(ladder.get('verbs'), dict):
         raise RubricError(f"{data['ladder']}: needs a verbs mapping")
+    terms = ladder.get('terms', [])
+    if not isinstance(terms, list) or not all(isinstance(t, str) and t.strip() for t in terms):
+        raise RubricError(f"{data['ladder']}: terms must be a list of phrases")
     ladder = {'levels': _levels(data['levels']), 'verbs': ladder['verbs']}
+    if terms:
+        ladder['terms'] = terms   # subject phrases the deficit-word check skips, such as "weak acid"
     # Optional print settings: hide the grade letter after each level name, hide the caption under it
     # (so students see only the level names), and show each sheet's outcome code beside its title (for teachers).
     for flag, default in (('show_grades', True), ('show_captions', True), ('show_outcomes', False)):

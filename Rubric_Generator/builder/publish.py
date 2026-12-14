@@ -40,7 +40,7 @@ def _load_config(course):
     for value in dict.fromkeys(pages_used):
         if pages_used.count(value) > 1:
             problems.append(f"course.yaml site: the page '{value}' is used by more than one unit or skills entry")
-    pdfs_used = ([skills['pdf']] if skills else []) + [u['pdf'] for u in config['units']]
+    pdfs_used = ([skills['pdf']] if skills else []) + [e['pdf'] for e in skills.get('pages', []) if 'pdf' in e] + [u['pdf'] for u in config['units']]
     for value in dict.fromkeys(pdfs_used):
         if pdfs_used.count(value) > 1:
             problems.append(f"course.yaml site: the pdf name '{value}' is used by more than one unit")
@@ -122,16 +122,22 @@ def _validate(skills, skills_syllabus, skills_source, units, ladder, log):
         raise RubricError(f'{len(problems)} problem(s) found, nothing published:\n' + '\n'.join(problems))
 
 
-def _publish_skills(skills_cfg, skills, ladder, docs, pdf_dir, pdf, hashes, written, groups):
-    skills_pdf = pdf_dir / f"{skills_cfg['pdf']}.pdf"
+def _publish_skills(skills_cfg, skills, ladder, docs, pdf_dir, pdf, hashes, written, groups, variants=None):
+    """One skills rubric on several pages. A page entry with its own syllabus and pdf (for example another subject,
+    whose skills have the same content points but its own outcome codes) gets its own PDF showing those codes."""
+    variants = variants or {}
+    printed = set()
     for entry in skills_cfg['pages']:
+        sheets, name = variants.get(entry['page'], (skills, skills_cfg['pdf']))
+        skills_pdf = pdf_dir / f"{name}.pdf"
         path, text = _read_page(docs, entry['page'])
-        md = site.render_sheets_markdown(skills, ladder, pdf_href=_rel(skills_pdf, path.parent))
+        md = site.render_sheets_markdown(sheets, ladder, pdf_href=_rel(skills_pdf, path.parent))
         _write(path, pages.set_block(text, pages.unit_block(md)), written)
         groups['Skills'].append({'label': f"{entry['subject']}: {skills_cfg['title']}", 'page': path, 'pdf': skills_pdf})
-    if pdf:
-        print_if_changed(site.render_print_html(skills_cfg['title'], skills, ladder, pages.INTRO), skills_pdf, hashes)
-        written.append(skills_pdf)
+        if pdf and name not in printed:
+            printed.add(name)
+            print_if_changed(site.render_print_html(skills_cfg['title'], sheets, ladder, pages.INTRO), skills_pdf, hashes)
+            written.append(skills_pdf)
 
 
 def build_site(course, pdf, log):
@@ -152,9 +158,18 @@ def build_site(course, pdf, log):
         syllabus = _syllabus(root, unit['syllabus'])
         loaded.append((unit, syllabus, [model.load_sheet(root / topic, syllabus) for topic in unit['topics']]))
     _validate(skills, skills_syllabus, skills_cfg['source'] if skills_cfg else None, loaded, ladder, log)
+    variants = {}
+    for entry in (skills_cfg or {}).get('pages', []):
+        if 'syllabus' in entry or 'pdf' in entry:
+            if not ('syllabus' in entry and 'pdf' in entry):
+                raise RubricError(f"course.yaml site: skills page '{entry['page']}' needs both syllabus and pdf, or neither")
+            own = _syllabus(root, entry['syllabus'])
+            variant = model.load_skills(root / skills_cfg['source'], own)
+            _validate(variant, own, skills_cfg['source'], [], ladder, lambda _msg: None)
+            variants[entry['page']] = (variant, entry['pdf'])
 
     if skills_cfg:
-        _publish_skills(skills_cfg, skills, ladder, docs, pdf_dir, pdf, hashes, written, groups)
+        _publish_skills(skills_cfg, skills, ladder, docs, pdf_dir, pdf, hashes, written, groups, variants)
 
     for unit, syllabus, sheets in loaded:
         unit_pdf = pdf_dir / f"{unit['pdf']}.pdf"

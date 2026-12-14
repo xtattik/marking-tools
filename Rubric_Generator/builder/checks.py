@@ -54,6 +54,8 @@ def check_sheet(sheet, syllabus, ladder):
                 if not text.startswith('I can '):
                     report.errors.append(f'{where}: must start "I can"')
                 outside_quotes = QUOTED.sub(' ', text).replace('’', "'")
+                for term in ladder.get('terms', []):     # subject terms such as "weak acid" are not deficit language
+                    outside_quotes = re.sub(rf'\b{re.escape(term)}\b', ' ', outside_quotes, flags=re.IGNORECASE)
                 for word in re.findall(r"[A-Za-z']+", outside_quotes):
                     if word.lower() in DEFICIT:
                         report.errors.append(f'{where}: deficit word "{word}" (write what the student can do)')

@@ -169,3 +169,33 @@ def test_site_without_skills_section_builds(project):
     assert run(root) == 0
     assert '??? abstract "Sec"' in (docs / 'unit' / 'index.md').read_text(encoding='utf-8')
     assert (docs / 'ws' / 'index.md').read_text(encoding='utf-8') == '# WS\n\nHello.\n'
+
+
+def test_a_skills_page_can_use_another_syllabus_and_its_own_pdf(project):
+    """Chemistry shows the same skills rubric, but its PDF carries the CH codes, not the PY ones."""
+    root, docs = project
+    syl = yaml.safe_load((root / 'syllabus' / 'fx.yaml').read_text(encoding='utf-8'))
+    for skill in syl['skills']:
+        skill['code'], skill['code12'] = skill['code'].replace('PY', 'CH'), skill['code12'].replace('PY', 'CH')
+    (root / 'syllabus' / 'ch.yaml').write_text(yaml.safe_dump(syl, allow_unicode=True), encoding='utf-8')
+    (docs / 'chws').mkdir()
+    (docs / 'chws' / 'index.md').write_text('# WS\n\nHello.\n', encoding='utf-8')
+    _edit_config(root, lambda c: c['skills']['pages'].append({'page': 'chws/index.md', 'subject': 'Chemistry', 'syllabus': 'ch', 'pdf': 'ws-ch'}))
+    course = yaml.safe_load((root / 'course.yaml').read_text(encoding='utf-8'))
+    course['show_outcomes'] = True
+    (root / 'course.yaml').write_text(yaml.safe_dump(course, allow_unicode=True), encoding='utf-8')
+    printed = {}
+    publish.print_if_changed, original = (lambda html, path, hashes: printed.__setitem__(path.name, html)), publish.print_if_changed
+    try:
+        assert rubrics.main(['site', str(root)]) == 0
+    finally:
+        publish.print_if_changed = original
+    assert '../downloads/rubrics/ws-ch.pdf' in (docs / 'chws' / 'index.md').read_text(encoding='utf-8')
+    assert 'CH-11WS-01' in printed['ws-ch.pdf'] and 'PY-11WS-01' not in printed['ws-ch.pdf']
+    assert 'PY-11WS-01' in printed['ws.pdf']
+
+
+def test_a_skills_page_needs_both_syllabus_and_pdf(project):
+    root, _docs = project
+    _edit_config(root, lambda c: c['skills']['pages'][0].__setitem__('pdf', 'only-pdf'))
+    assert run(root) != 0

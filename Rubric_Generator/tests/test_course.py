@@ -84,3 +84,14 @@ def test_a_relative_course_folder_is_made_absolute(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     course = course_mod.load_course('c')
     assert course.dir.is_absolute() and course.dir == (tmp_path / 'c').resolve()
+
+
+def test_ladder_terms_are_passed_through(tmp_path):
+    import yaml
+    from helpers import write_course
+    from builder.course import load_course
+    root = write_course(tmp_path / 'c')
+    ladder = yaml.safe_load((root / 'ladder.yaml').read_text(encoding='utf-8'))
+    ladder['terms'] = ['weak acid', 'weak force']
+    (root / 'ladder.yaml').write_text(yaml.safe_dump(ladder), encoding='utf-8')
+    assert load_course(root).ladder['terms'] == ['weak acid', 'weak force']

@@ -239,3 +239,14 @@ def test_syllabus_without_skills_loads_topic_sheets(tmp_path):
     sheet = model.load_sheet(write_yaml(tmp_path / 'sec.yaml', data), syl)
     assert sheet.skills == [] and sheet.practicals is None
     assert checks.check_sheet(sheet, syl, LADDER).errors == []
+
+
+def test_a_course_term_containing_a_deficit_word_is_allowed(tmp_path):
+    """A ladder's terms (such as "weak acid") are subject vocabulary, not deficit language; the word alone still fails."""
+    sheet = model.load_sheet(write_yaml(tmp_path / 'sheet.yaml', with_text(
+        topic_sheet(), 'competent', 'knowledge', 0, 'I can explain why a weak acid has a higher pH than a strong acid')), SYLLABUS)
+    ladder = dict(LADDER, terms=['weak acid'])
+    assert not any('deficit' in e for e in checks.check_sheet(sheet, SYLLABUS, ladder).errors)
+    sheet = model.load_sheet(write_yaml(tmp_path / 'sheet.yaml', with_text(
+        topic_sheet(), 'competent', 'knowledge', 0, 'I can explain my weak answer')), SYLLABUS)
+    assert any('deficit word "weak"' in e for e in checks.check_sheet(sheet, SYLLABUS, ladder).errors)
