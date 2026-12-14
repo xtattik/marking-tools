@@ -91,3 +91,17 @@ def test_topics_that_are_not_a_list_are_a_named_error(tmp_path, topics):
     write_course(root, pdfs=[{'name': 'all', 'title': 'All', 'syllabus': 'fx', 'topics': topics}])
     with pytest.raises(RubricError, match="entry 1.*topics"):
         publish.build_pdfs(course_mod.load_course(root), log=lambda m: None, printer=lambda *a: None)
+
+
+def test_course_settings_hide_grades_and_captions_and_show_outcome(tmp_path):
+    course = _course(tmp_path / 'c', show_grades=False, show_captions=False, show_outcomes=True)
+    sheet = _sheet(tmp_path / 'c')
+    html = site.render_print_html('Title', [sheet], course.ladder, 'intro', front=FRONT)
+    for item in course.ladder['levels']:
+        assert f"({item['grade']})" not in html and f"<small>{item['caption']}</small>" not in html
+    assert 'In a word' not in html and sheet.outcome in html
+
+
+def test_course_settings_must_be_true_or_false(tmp_path):
+    with pytest.raises(RubricError, match='show_grades'):
+        _course(tmp_path / 'c', show_grades='no')

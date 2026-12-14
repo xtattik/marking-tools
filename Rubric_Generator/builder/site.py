@@ -52,7 +52,8 @@ def render_sheets_markdown(sheets, ladder, pdf_href=None):
         out.append(f'??? abstract "{sheet.title}"\n')
         for key in LEVELS:
             info = levels[key]
-            out.append(f'    === "{info["name"]} · {info["caption"]}"\n')
+            tab = f'{info["name"]} · {info["caption"]}' if ladder.get('show_captions', True) else info['name']
+            out.append(f'    === "{tab}"\n')
             for row in ROWS:
                 out.append(f'        **{ROW_TITLES[row]}**\n')
                 out.extend(f'        - {escape(b.text)}' for b in sheet.cells[(key, row)])
@@ -99,26 +100,41 @@ def font_size_for(sheet):
     return SIZES[-1]
 
 
-def _front_page(title, front, levels):
+def _level_name(levels, key, ladder):
+    """The level name, followed by its grade letter in brackets unless the course turns grades off."""
+    name = escape_html(levels[key]['name'])
+    if ladder.get('show_grades', True):
+        name += f' ({escape_html(levels[key]["grade"])})'
+    return name
+
+
+def _front_page(title, front, levels, ladder):
     """A first page: the title, how to read the rubrics, and one row per level with its caption and description."""
+    captions = ladder.get('show_captions', True)
     rows = ''.join(
-        f'<tr><td class="level" style="background:#{LEVEL_FILLS[key]}"><b>{escape_html(levels[key]["name"])} ({escape_html(levels[key]["grade"])})</b></td>'
-        f'<td>{escape_html(levels[key]["caption"])}</td><td>{escape_html(front["levels"][key])}</td></tr>' for key in LEVELS)
+        f'<tr><td class="level" style="background:#{LEVEL_FILLS[key]}"><b>{_level_name(levels, key, ladder)}</b></td>'
+        + (f'<td>{escape_html(levels[key]["caption"])}</td>' if captions else '')
+        + f'<td>{escape_html(front["levels"][key])}</td></tr>' for key in LEVELS)
+    word = '<th>In a word</th>' if captions else ''
+    level_th = '<th>Level</th>' if captions else '<th style="width:22%">Level</th>'
     return (f'<section><h1>{escape_html(title)}</h1><p class="intro">{escape_html(front["intro"])}</p>'
-            f'<table style="font-size:10pt"><thead><tr><th>Level</th><th>In a word</th><th>What it looks like</th></tr></thead>'
+            f'<table style="font-size:10pt"><thead><tr>{level_th}{word}<th>What it looks like</th></tr></thead>'
             f'<tbody>{rows}</tbody></table></section>')
 
 
 def render_print_html(title, sheets, ladder, intro, front=None):
     levels = _levels(ladder)
     head = ''.join(
-        f'<th class="level {key}" style="background:#{LEVEL_FILLS[key]}">{escape_html(levels[key]["name"])}'
-        f' ({escape_html(levels[key]["grade"])})<br><small>{escape_html(levels[key]["caption"])}</small></th>' for key in LEVELS)
+        f'<th class="level {key}" style="background:#{LEVEL_FILLS[key]}">{_level_name(levels, key, ladder)}'
+        + (f'<br><small>{escape_html(levels[key]["caption"])}</small>' if ladder.get('show_captions', True) else '')
+        + '</th>' for key in LEVELS)
     parts = [f'<!DOCTYPE html><html><head><meta charset="utf-8"><title>{escape_html(title)}</title><style>{_CSS}</style></head><body>']
     if front:
-        parts.append(_front_page(title, front, levels))
+        parts.append(_front_page(title, front, levels, ladder))
     for sheet in sheets:
-        parts.append(f'<section><h1>{escape_html(sheet.title)}</h1><p class="intro">{escape_html(intro)}</p>')
+        code = (f'<span class="outcome" style="float:right;font-size:9pt;font-weight:normal;color:#555;padding-top:5pt">'
+                f'{escape_html(sheet.outcome)}</span>') if ladder.get('show_outcomes') else ''
+        parts.append(f'<section><h1>{escape_html(sheet.title)}{code}</h1><p class="intro">{escape_html(intro)}</p>')
         parts.append(f'<table style="font-size:{font_size_for(sheet)}pt"><thead><tr><th class="label"></th>{head}</tr></thead><tbody>')
         for row in ROWS:
             cells = ''.join(

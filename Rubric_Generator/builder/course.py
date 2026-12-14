@@ -62,4 +62,12 @@ def load_course(course_dir):
     if not isinstance(ladder.get('verbs'), dict):
         raise RubricError(f"{data['ladder']}: needs a verbs mapping")
     ladder = {'levels': _levels(data['levels']), 'verbs': ladder['verbs']}
+    # Optional print settings: hide the grade letter after each level name, hide the caption under it
+    # (so students see only the level names), and show each sheet's outcome code beside its title (for teachers).
+    for flag, default in (('show_grades', True), ('show_captions', True), ('show_outcomes', False)):
+        value = data.get(flag, default)
+        if not isinstance(value, bool):
+            raise RubricError(f"course.yaml: '{flag}' must be true or false")
+        if value != default:
+            ladder[flag] = value
     return Course(course_dir, str(data['name']), ladder, data.get('front_page'), data.get('site'), data.get('pdfs'))
