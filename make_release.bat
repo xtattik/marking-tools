@@ -2,22 +2,31 @@
 setlocal
 cd /d "%~dp0"
 
+rem Builds release\rubric-tool-suite-<version>.zip for teachers.
+rem Optional second argument: a folder of rubric library .json files to ship inside the tool,
+rem so it works on first open (needs Python). Without it, teachers press Update rubrics.
+rem   make_release.bat v1.0 "C:\Shared\Rubrics"
+
 if "%~1"=="" (
-  echo Usage: make_release.bat v1.0
+  echo Usage: make_release.bat v1.0 [rubric library folder]
   exit /b 1
 )
 set "VERSION=%~1"
 set "TAR=%SystemRoot%\System32\tar.exe"
-set "OUT=release\marking-tools-%VERSION%.zip"
+set "OUT=release\rubric-tool-suite-%VERSION%.zip"
 
-rem Refresh the combined datasets so the zip works without running the launchers first.
-(for %%f in ("Rubric_Builder\program\datasets\data*.js") do type "%%f") > "Rubric_Builder\program\datasets\_all.js"
-(for %%f in ("Rubric_Marking_Tool\program\datasets\data*.js") do type "%%f") > "Rubric_Marking_Tool\program\datasets\_all.js"
+if not "%~2"=="" (
+  python Rubric_Tool_Suite\bundle_rubrics.py "%~2"
+  if errorlevel 1 (
+    echo Could not bundle the rubrics.
+    exit /b 1
+  )
+)
 
 if not exist release mkdir release
 if exist "%OUT%" del "%OUT%"
 
-"%TAR%" -a -c -f "%OUT%" --exclude "*/original rubrics" --exclude "*/original rubrics/*" --exclude "*/models" --exclude "*/models/*" Rubric_Builder Rubric_Marking_Tool
+"%TAR%" -a -c -f "%OUT%" --exclude "*/__pycache__" --exclude "*/bundle_rubrics.py" Rubric_Tool_Suite
 if errorlevel 1 (
   echo Zip failed.
   exit /b 1
