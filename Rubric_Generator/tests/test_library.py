@@ -102,3 +102,13 @@ def test_cli_library_command(tmp_path, capsys):
     assert rubrics.main(['library', str(tmp_path / 'c'), str(tmp_path / 'out')]) == 0
     assert (tmp_path / 'out' / 'science-stage-4.json').exists()
     assert 'science-stage-4.json' in capsys.readouterr().out
+
+
+def test_working_scientifically_topic_sheets_are_skills(tmp_path):
+    root = tmp_path / 'c'
+    _stage_course(root)
+    syl = yaml.safe_load((root / 'syllabus' / 'fx.yaml').read_text(encoding='utf-8'))
+    syl['sections'][0]['outcome'] = 'SC4-WS-01'
+    write_yaml(root / 'syllabus' / 'fx.yaml', syl)
+    doc = _read(library.build_library(course_mod.load_course(root), log=lambda m: None)[0])
+    assert doc['outcomes'][0]['kind'] == 'skill' and doc['outcomes'][0]['topics'][0]['kind'] == 'skill'

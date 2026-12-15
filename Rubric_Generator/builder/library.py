@@ -50,11 +50,17 @@ def _skill_code(sheet, year):
     return codes[0]
 
 
+def _kind(sheet, code):
+    """Working scientifically outcomes are skills, whether written as a skills file (Stage 6) or as topic
+    sheets (Stage 4/5, codes like SC4-WS-01)."""
+    return 'skill' if sheet.kind == 'skill' or '-WS' in code.upper() else 'content'
+
+
 def _topic(sheet):
     return {
         'key': sheet.id,
         'title': sheet.title,
-        'kind': 'skill' if sheet.kind == 'skill' else 'content',
+        'kind': _kind(sheet, sheet.outcome),
         'practicals': sheet.practicals,
         'components': {
             row: {level: [b.text for b in sheet.cells[(level, row)]] for level in LEVELS}
@@ -71,8 +77,7 @@ class _Set:
     def add(self, sheet):
         code = _skill_code(sheet, self.year) if sheet.kind == 'skill' else sheet.outcome
         outcome = self.outcomes.setdefault(code, {
-            'code': code, 'statement': sheet.statement,
-            'kind': 'skill' if sheet.kind == 'skill' else 'content', 'topics': [],
+            'code': code, 'statement': sheet.statement, 'kind': _kind(sheet, code), 'topics': [],
         })
         if any(t['key'] == sheet.id for t in outcome['topics']):
             return
