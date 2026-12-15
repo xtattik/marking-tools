@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rubric Tool Suite</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Make, mark and export rubrics</p>
+        <h1>Rubric Tool Suite</h1>
+      </div>
+      <nav class="tabs" aria-label="Sections">
+        <button class="tab active" type="button" data-view="assessments">Assessments</button>
+        <button class="tab" type="button" data-view="mark">Mark</button>
+        <button class="tab" type="button" data-view="classes">Classes</button>
+        <button class="tab" type="button" data-view="rubrics">Rubrics</button>
+        <button class="tab subtle" type="button" data-view="settings" title="Backups and advanced options">Settings</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- Assessments: build a rubric from the base sets, pick the class or students, export to Canvas or the database -->
+      <section id="assessmentsView" class="view active">
+        <div class="split">
+          <aside class="panel list-panel">
+            <div class="panel-heading">
+              <h2>Assessments</h2>
+              <button id="newAssessment" class="primary" type="button">New</button>
+            </div>
+            <div id="assessmentList" class="item-list"></div>
+          </aside>
+          <div id="assessmentEditor" class="panel editor"></div>
+        </div>
+      </section>
+
+      <!-- Mark: one student at a time, saved on every click -->
+      <section id="markView" class="view">
+        <div class="panel mark-bar">
+          <label><span>Assessment</span><select id="markAssessment"></select></label>
+          <label class="grow"><span>Student</span><select id="markStudent"></select></label>
+          <div class="nav-buttons">
+            <button id="prevStudent" type="button" title="Previous student">&larr; Previous</button>
+            <button id="nextStudent" type="button" title="Next student">Next &rarr;</button>
+          </div>
+          <span id="markProgress" class="meta"></span>
+        </div>
+        <div class="split mark-split">
+          <div id="markingList" class="marking-list"></div>
+          <aside class="panel comment-panel">
+            <h2>Feedback comment</h2>
+            <label><span>Tone</span>
+              <select id="commentTone">
+                <option value="balanced">Balanced</option>
+                <option value="encouraging">Encouraging</option>
+                <option value="direct">Direct</option>
+              </select>
+            </label>
+            <label><span>Task context <span class="meta">(whole assessment)</span></span>
+              <input id="taskContext" type="text" placeholder="e.g. the pendulum practical report">
+            </label>
+            <label><span>Teacher note <span class="meta">(this student)</span></span>
+              <textarea id="teacherNote" rows="2" placeholder="Optional: anything to add for this student"></textarea>
+            </label>
+            <label><span>Comment</span>
+              <textarea id="commentOutput" rows="12"></textarea>
+            </label>
+            <div class="button-row">
+              <button id="regenerateComment" type="button">Rewrite from marks</button>
+              <button id="copyComment" type="button">Copy comment</button>
+              <button id="copyAiPrompt" type="button">Copy AI prompt</button>
+              <button id="generateAi" type="button" hidden>Write with AI</button>
+            </div>
+            <p id="aiStatus" class="meta"></p>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Classes: imported from the same CSV files the marks database uses -->
+      <section id="classesView" class="view">
+        <div class="panel">
+          <div class="panel-heading">
+            <h2>Classes</h2>
+            <label class="file-button primary">Import class list (CSV)<input id="classFile" type="file" accept=".csv,text/csv" multiple hidden></label>
+          </div>
+          <p class="meta">Use the class list exported from the marks database, so names and student numbers match exactly.
+            Columns needed: <code>student_id, first_name, last_name, year_group, subject, class_code</code>.
+            Importing a class again replaces its student list; marks already given are kept.</p>
+          <div id="classReport"></div>
+          <div id="classList"></div>
+        </div>
+      </section>
+
+      <!-- Rubrics: the base sets, synced from the shared rubrics folder -->
+      <section id="rubricsView" class="view">
+        <div class="panel">
+          <div class="panel-heading">
+            <h2>Rubric sets</h2>
+            <div class="button-row">
+              <label class="file-button primary">Update rubrics from a folder<input id="libraryFolder" type="file" webkitdirectory multiple hidden></label>
+              <label class="file-button">From files or a zip<input id="libraryFiles" type="file" accept=".json,.zip" multiple hidden></label>
+            </div>
+          </div>
+          <p class="meta">Choose the shared rubrics folder (or the zip SharePoint downloads). New and changed rubric sets are installed; unchanged ones are left alone.</p>
+          <div id="libraryReport"></div>
+          <div id="setList"></div>
+        </div>
+      </section>
+
+      <section id="settingsView" class="view">
+        <div class="panel">
+          <h2>Backup</h2>
+          <p class="meta">Everything (rubric sets, classes, assessments and marks) is saved in this browser on this computer. Download a backup to move to another computer or browser.</p>
+          <div class="button-row">
+            <button id="downloadBackup" type="button">Download backup</button>
+            <label class="file-button">Restore a backup<input id="restoreBackup" type="file" accept=".json" hidden></label>
+          </div>
+        </div>
+        <details class="panel advanced">
+          <summary>Advanced: AI model for comments</summary>
+          <p class="meta">Point the tool at an AI server on this computer or your network that speaks the OpenAI chat format
+            (llama.cpp's llama-server, LM Studio, or another). Student names are sent to that server, so use one you control.
+            Leave it off to use Copy AI prompt instead.</p>
+          <label class="check"><input id="aiEnabled" type="checkbox"> Show "Write with AI" when marking</label>
+          <label><span>Server address</span><input id="aiEndpoint" type="url"></label>
+          <label><span>Model name <span class="meta">(most local servers ignore this)</span></span><input id="aiModel" type="text"></label>
+          <div class="button-row"><button id="testAi" type="button">Test connection</button></div>
+          <p id="aiTestStatus" class="meta"></p>
+        </details>
+        <details class="panel advanced">
+          <summary>Start again</summary>
+          <p class="meta">Removes every assessment, mark and class from this browser. Download a backup first.</p>
+          <button id="clearAll" class="danger" type="button">Remove all my data</button>
+        </details>
+      </section>
+    </main>
+
+    <div id="printArea" class="print-area"></div>
+
+    <script src="rubrics/library.js" onerror="window.RUBRIC_LIBRARY_BUNDLE = window.RUBRIC_LIBRARY_BUNDLE || []"></script>
+    <script src="zip.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
