@@ -112,6 +112,10 @@ def test_working_scientifically_topic_sheets_are_skills(tmp_path):
     write_yaml(root / 'syllabus' / 'fx.yaml', syl)
     doc = _read(library.build_library(course_mod.load_course(root), log=lambda m: None)[0])
     assert doc['outcomes'][0]['kind'] == 'skill' and doc['outcomes'][0]['topics'][0]['kind'] == 'skill'
+    syl['sections'][0]['outcome'] = 'MAO-WM-01'
+    write_yaml(root / 'syllabus' / 'fx.yaml', syl)
+    doc = _read(library.build_library(course_mod.load_course(root), log=lambda m: None)[0])
+    assert doc['outcomes'][0]['kind'] == 'skill'
 
 
 def test_course_can_name_the_two_rows(tmp_path):

@@ -51,9 +51,9 @@ def _skill_code(sheet, year):
 
 
 def _kind(sheet, code):
-    """Working scientifically outcomes are skills, whether written as a skills file (Stage 6) or as topic
-    sheets (Stage 4/5, codes like SC4-WS-01)."""
-    return 'skill' if sheet.kind == 'skill' or '-WS' in code.upper() else 'content'
+    """Working scientifically and Working mathematically outcomes are skills, whether written as a skills file
+    (Stage 6) or as topic sheets (codes like SC4-WS-01, MAO-WM-01)."""
+    return 'skill' if sheet.kind == 'skill' or any(tag in code.upper() for tag in ('-WS', '-WM')) else 'content'
 
 
 def _topic(sheet):
