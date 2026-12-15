@@ -11,7 +11,7 @@ const MODIFIERS = [
   { key: "plus", label: "+", index: 2, help: "nearly at the next level" },
 ];
 // Canvas "simple" points, highest first. The ranged export uses the top of each level's band on the 16-point scale.
-const CANVAS_SIMPLE_POINTS = { extending: 5, mastery: 5, proficient: 4, competent: 3, developing: 2, emerging: 1 };
+const CANVAS_SIMPLE_POINTS = { extending: 6, mastery: 5, proficient: 4, competent: 3, developing: 2, emerging: 1 };
 const CLASS_COLUMNS = ["student_id", "first_name", "last_name", "year_group", "subject", "class_code"];
 const AI_DEFAULTS = { enabled: false, endpoint: "http://127.0.0.1:8080/v1/chat/completions", model: "local-model" };
 
@@ -76,7 +76,9 @@ function safeFilename(value) {
 }
 
 function csvEscape(value) {
-  const text = String(value ?? "").replace(/\r?\n/g, "\n");
+  let text = String(value ?? "").replace(/\r?\n/g, "\n");
+  // Excel reads a cell starting with = + - or @ as a formula (#NAME?). Numbers such as -1 are fine.
+  if (/^[=+\-@]/.test(text) && !/^[-+]?\d+(\.\d+)?$/.test(text)) text = `\u2022 ${text.replace(/^[-+]\s*/, "")}`;
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
@@ -353,6 +355,8 @@ function renderAssessmentEditor() {
   const classOptions = Object.values(state.classes).sort((a, b) => classLabel(a).localeCompare(classLabel(b)))
     .map((c) => `<option value="${escapeHtml(c.key)}" ${c.key === asmt.classKey ? "selected" : ""}>${escapeHtml(classLabel(c))}</option>`).join("");
   const students = cls ? cls.students : [];
+  const noCriteria = asmt.criteria.length ? "" : "disabled";
+  const markedCount = assessmentStudents(asmt).filter((s) => hasMarks(asmt.marks[s.student_id])).length;
   editor.innerHTML = `
     <div class="form-grid">
       <label class="grow"><span>Title</span><input id="asmtTitle" type="text" value="${escapeHtml(asmt.title)}"></label>
@@ -379,11 +383,11 @@ function renderAssessmentEditor() {
       }).join("")}</tbody></table>` : `<p class="meta">Tick Knowledge and/or Application for each topic below. You can mix topics from different rubric sets.</p>`}
 
     <div class="button-row">
-      <button id="printRubric" type="button">Print rubric</button>
-      <button id="canvasSimple" type="button">Canvas rubric (simple)</button>
-      <button id="canvasRanged" type="button">Canvas rubric (ranged)</button>
-      <button id="exportMarks" class="primary" type="button">Export marks for the database</button>
-      <button id="markThis" type="button">Mark this assessment</button>
+      <button id="printRubric" type="button" ${noCriteria}>Print rubric</button>
+      <button id="canvasSimple" type="button" ${noCriteria}>Canvas rubric (simple)</button>
+      <button id="canvasRanged" type="button" ${noCriteria}>Canvas rubric (ranged)</button>
+      <button id="markThis" type="button" ${noCriteria || !students.length ? "disabled" : ""}>Mark this assessment</button>
+      <button id="exportMarks" type="button" ${markedCount ? "" : "disabled"} title="${markedCount ? "" : "Mark at least one student first"}">Export marks for the database${markedCount ? ` (${markedCount} student${markedCount === 1 ? "" : "s"})` : ""}</button>
       <button id="copyAssessment" type="button">Copy</button>
       <button id="deleteAssessment" class="danger" type="button">Delete</button>
     </div>
@@ -420,7 +424,7 @@ function canvasRubric(asmt, ranged) {
     const row = [asmt.title, criterionName(c), found ? `${found.outcome.code}: ${found.outcome.statement}` : c.outcome, ranged];
     levels.forEach((level) => {
       const bullets = found ? found.bullets[level.key] || [] : [];
-      row.push(level.name, bullets.map((b) => `- ${b}`).join("\n") || level.name,
+      row.push(level.name, bullets.map((b) => `\u2022 ${b}`).join("\n") || level.name,
         ranged ? Number(level.scores[2]).toFixed(1) : CANVAS_SIMPLE_POINTS[level.key]);
     });
     row.push("No evidence", "No evidence was provided for this criterion, or this part was not submitted.", 0);
