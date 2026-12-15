@@ -5,6 +5,12 @@
 const STORE_KEY = "rubricToolSuite.v1";
 const LEVEL_KEYS = ["emerging", "developing", "competent", "proficient", "mastery", "extending"];
 const COMPONENTS = { knowledge: "Knowledge", application: "Application" };
+
+// A rubric set can name the two rows its own way (Mathematics: Understanding and fluency / Problem solving and reasoning).
+function componentLabels(setId) {
+  const set = state.sets[setId];
+  return { ...COMPONENTS, ...((set && set.components) || {}) };
+}
 const MODIFIERS = [
   { key: "minus", label: "−", index: 0, help: "just into this level" },
   { key: "solid", label: "=", index: 1, help: "secure at this level" },
@@ -162,7 +168,7 @@ function criterionName(criterion) {
   if (criterion.label && criterion.label.trim()) return criterion.label.trim();
   const found = findTopic(criterion);
   const title = found ? found.topic.title : criterion.topic;
-  return `${criterion.outcome} ${title} - ${COMPONENTS[criterion.component]}`;
+  return `${criterion.outcome} ${title} - ${componentLabels(criterion.setId)[criterion.component]}`;
 }
 
 async function installFiles(fileList) {
@@ -334,7 +340,7 @@ function renderPicker(asmt) {
       return `<div class="outcome-block"><div class="outcome-head"><span class="code-pill">${escapeHtml(outcome.code)}</span>
         <span>${escapeHtml(outcome.statement)}</span></div>
         ${topics.map((topic) => `<div class="topic-row"><span>${escapeHtml(topic.title)}</span>
-          ${Object.entries(COMPONENTS).map(([comp, label]) => {
+          ${Object.entries(componentLabels(set.id)).map(([comp, label]) => {
             const key = `${set.id}|${outcome.code}|${topic.key}|${comp}`;
             return `<label class="check"><input type="checkbox" data-pick="${escapeHtml(key)}" ${chosen.has(key) ? "checked" : ""}> ${label}</label>`;
           }).join("")}</div>`).join("")}</div>`;
@@ -376,7 +382,7 @@ function renderAssessmentEditor() {
         const found = findTopic(c);
         return `<tr><td><span class="code-pill">${escapeHtml(c.outcome)}</span></td>
           <td>${escapeHtml(found ? found.topic.title : `${c.topic} (rubric not installed)`)}<div class="meta">${escapeHtml(found ? found.set.name : c.setId)}</div></td>
-          <td>${COMPONENTS[c.component]}</td>
+          <td>${componentLabels(c.setId)[c.component]}</td>
           <td><input type="text" data-label="${i}" value="${escapeHtml(c.label || "")}" placeholder="${escapeHtml(criterionName({ ...c, label: "" }))}"></td>
           <td class="row-buttons"><button type="button" data-move="${i}" data-dir="-1" title="Move up">↑</button><button type="button" data-move="${i}" data-dir="1" title="Move down">↓</button>
           <button type="button" data-unpick="${i}" title="Remove">✕</button></td></tr>`;

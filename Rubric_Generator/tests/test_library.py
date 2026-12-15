@@ -112,3 +112,24 @@ def test_working_scientifically_topic_sheets_are_skills(tmp_path):
     write_yaml(root / 'syllabus' / 'fx.yaml', syl)
     doc = _read(library.build_library(course_mod.load_course(root), log=lambda m: None)[0])
     assert doc['outcomes'][0]['kind'] == 'skill' and doc['outcomes'][0]['topics'][0]['kind'] == 'skill'
+
+
+def test_course_can_name_the_two_rows(tmp_path):
+    root = tmp_path / 'c'
+    _stage_course(root)
+    data = yaml.safe_load((root / 'course.yaml').read_text(encoding='utf-8'))
+    data['rows'] = {'knowledge': 'Understanding and fluency', 'application': 'Problem solving and reasoning'}
+    write_yaml(root / 'course.yaml', data)
+    course = course_mod.load_course(root)
+    doc = _read(library.build_library(course, log=lambda m: None)[0])
+    assert doc['components'] == data['rows']
+    from builder import model, site
+    syllabus = yaml.safe_load((root / 'syllabus' / 'fx.yaml').read_text(encoding='utf-8'))
+    sheet = model.load_sheet(root / 'content' / 'sec.yaml', syllabus)
+    html = site.render_print_html('T', [sheet], course.ladder, 'intro')
+    assert 'Problem solving and reasoning' in html and 'Knowledge and understanding' not in html
+    assert '**Understanding and fluency**' in site.render_sheets_markdown([sheet], course.ladder)
+    data['rows'] = {'knowledge': 'Only one'}
+    write_yaml(root / 'course.yaml', data)
+    with pytest.raises(RubricError):
+        course_mod.load_course(root)

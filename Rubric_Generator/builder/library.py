@@ -99,7 +99,7 @@ def _document(rubric_set, course, generated):
         'year': rubric_set.year,
         'course': course.name,
         'levels': _ladder(course.ladder),
-        'components': {'knowledge': 'Knowledge', 'application': 'Application'},
+        'components': dict(course.ladder.get('rows') or {'knowledge': 'Knowledge', 'application': 'Application'}),
         'outcomes': list(rubric_set.outcomes.values()),
     }
     # The version changes only when the rubric content changes, so "Update rubrics" can tell new from same.

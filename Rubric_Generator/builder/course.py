@@ -75,4 +75,12 @@ def load_course(course_dir):
             raise RubricError(f"course.yaml: '{flag}' must be true or false")
         if value != default:
             ladder[flag] = value
+    # Optional names for the two rows, for subjects whose syllabus names them differently
+    # (Mathematics: Understanding and fluency / Problem solving and reasoning). The keys stay knowledge/application.
+    rows = data.get('rows')
+    if rows is not None:
+        if (not isinstance(rows, dict) or set(rows) != {'knowledge', 'application'}
+                or not all(isinstance(v, str) and v.strip() for v in rows.values())):
+            raise RubricError("course.yaml: rows must name both rows, e.g. {knowledge: Understanding and fluency, application: Problem solving and reasoning}")
+        ladder['rows'] = {k: v.strip() for k, v in rows.items()}
     return Course(course_dir, str(data['name']), ladder, data.get('front_page'), data.get('site'), data.get('pdfs'))
