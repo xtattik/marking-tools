@@ -34,17 +34,23 @@
       <!-- Mark: one student at a time, saved on every click -->
       <section id="markView" class="view">
         <div class="panel mark-bar">
-          <label><span>Assessment</span><select id="markAssessment"></select></label>
-          <label class="grow"><span>Student</span><select id="markStudent"></select></label>
+          <label class="grow"><span>Assessment</span><select id="markAssessment"></select></label>
+          <label><span>Class</span><select id="markClass"></select></label>
           <div class="nav-buttons">
             <button id="prevStudent" type="button" title="Previous student">&larr; Previous</button>
             <button id="nextStudent" type="button" title="Next student">Next &rarr;</button>
           </div>
-          <span id="markProgress" class="meta"></span>
+          <div id="exportBox" class="export-box"></div>
         </div>
         <div class="split mark-split">
+          <aside class="panel student-panel">
+            <h2>Students</h2>
+            <p class="meta">&#10003; saved &nbsp; &#9998; marked, not saved</p>
+            <div id="studentList" class="student-list"></div>
+          </aside>
           <div id="markingList" class="marking-list"></div>
           <aside class="panel comment-panel">
+            <div id="saveBox"></div>
             <h2>Feedback comment</h2>
             <label><span>Tone</span>
               <select id="commentTone">

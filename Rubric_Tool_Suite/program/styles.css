@@ -43,7 +43,7 @@ main { padding: 18px 24px 60px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
 .split { display: grid; grid-template-columns: 300px 1fr; gap: 14px; align-items: start; }
-.mark-split { grid-template-columns: 1fr 380px; }
+.mark-split { grid-template-columns: 230px 1fr 360px; }
 .meta { color: var(--muted); font-size: 13px; }
 .warn { color: var(--warn); }
 .good { color: var(--accent); }
@@ -79,7 +79,19 @@ label.check { flex-direction: row; align-items: center; gap: 6px; margin: 0; fon
 .topic-row > span { flex: 1; }
 
 .mark-bar { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
-.mark-bar label { margin: 0; min-width: 260px; }
+.mark-bar label { margin: 0; min-width: 240px; }
+.export-box { display: flex; gap: 4px 10px; align-items: center; flex-wrap: wrap; margin-left: auto; border-left: 1px solid var(--line); padding-left: 12px; }
+.export-box .meta { max-width: 220px; }
+.student-panel { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow: auto; }
+.student-panel h2 { margin-bottom: 2px; }
+.student-list { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+.student-item { justify-content: flex-start; text-align: left; gap: 6px; min-height: 32px; padding: 4px 8px; width: 100%; }
+.student-item.active { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.student-item .status { width: 16px; color: var(--accent); font-weight: 700; }
+.student-item .status.unsaved { color: var(--warn); }
+.save-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.save-bar span { width: 100%; }
+.mark-bar label.grow { min-width: 320px; }
 .nav-buttons { display: flex; gap: 6px; }
 .marking-list { display: flex; flex-direction: column; gap: 12px; }
 .mark-card { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 10px; padding: 14px; }
@@ -115,8 +127,13 @@ label.check { flex-direction: row; align-items: center; gap: 6px; margin: 0; fon
   .print-outcome { font-weight: normal; font-size: 10px; }
 }
 
+@media (max-width: 1200px) {
+  .mark-split { grid-template-columns: 200px 1fr; }
+  .mark-split .comment-panel { grid-column: 1 / -1; position: static; }
+}
 @media (max-width: 900px) {
   .split, .mark-split { grid-template-columns: 1fr; }
+  .student-panel { position: static; max-height: 300px; }
   .comment-panel { position: static; }
 }
 [hidden] { display: none !important; }

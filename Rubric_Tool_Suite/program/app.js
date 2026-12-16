@@ -24,7 +24,7 @@ const AI_DEFAULTS = { enabled: false, endpoint: "http://127.0.0.1:8080/v1/chat/c
 // ---------------------------------------------------------------- state and storage
 
 const state = loadState();
-const ui = { assessmentId: null, markAssessmentId: null, markStudentId: null, setFilter: "", search: "" };
+const ui = { assessmentId: null, markAssessmentId: null, markClassKey: null, markStudentId: null, setFilter: "", search: "" };
 
 function emptyState() {
   return { sets: {}, classes: {}, assessments: {}, settings: { ai: { ...AI_DEFAULTS }, tone: "balanced" } };
@@ -40,6 +40,17 @@ function loadState() {
   }
   data.settings = { ...emptyState().settings, ...(data.settings || {}) };
   data.settings.ai = { ...AI_DEFAULTS, ...(data.settings.ai || {}) };
+  // Older saves gave each assessment one class. Marks now carry their own class, and marks made then count as saved.
+  Object.values(data.assessments || {}).forEach((asmt) => {
+    if (asmt.classKey === undefined) return;
+    Object.values(asmt.marks || {}).forEach((entry) => {
+      if (!entry.classKey) entry.classKey = asmt.classKey;
+      if (entry.saved === undefined) entry.saved = hasMarks(entry);
+    });
+    asmt.lastClassKey = asmt.lastClassKey || asmt.classKey || "";
+    delete asmt.classKey;
+    delete asmt.studentIds;
+  });
   // First run, or a set the bundle has that this browser lacks: install the rubric sets shipped with the tool.
   (window.RUBRIC_LIBRARY_BUNDLE || []).forEach((set) => {
     if (isLibrarySet(set) && !data.sets[set.id]) data.sets[set.id] = set;
@@ -292,17 +303,33 @@ function renderClasses(results) {
 function newAssessment() {
   const id = newId("asmt");
   state.assessments[id] = {
-    id, title: "New assessment", date: today(), classKey: "", studentIds: null,
+    id, title: "New assessment", date: today(), lastClassKey: "",
     criteria: [], marks: {}, taskContext: "", created: new Date().toISOString(),
   };
   save();
   return id;
 }
 
-function assessmentStudents(asmt) {
-  const cls = state.classes[asmt.classKey];
-  if (!cls) return [];
-  return asmt.studentIds ? cls.students.filter((s) => asmt.studentIds.includes(s.student_id)) : cls.students;
+// The students of a class, sorted by name
+function classStudents(classKey) {
+  const cls = state.classes[classKey];
+  return cls ? cls.students : [];
+}
+
+// A marked student, found in the class they were marked in, or from the names saved with their marks
+function studentFor(asmt, studentId) {
+  const entry = asmt.marks[studentId] || {};
+  const found = classStudents(entry.classKey || ui.markClassKey).find((s) => s.student_id === studentId);
+  return found || (entry.student ? { student_id: studentId, ...entry.student } : null);
+}
+
+// Saved results are ready to export; "pending" ones have not been exported since they were saved
+function savedEntries(asmt) {
+  return Object.entries(asmt.marks).filter(([, entry]) => entry.saved && hasMarks(entry));
+}
+
+function pendingEntries(asmt) {
+  return savedEntries(asmt).filter(([, entry]) => !entry.exported);
 }
 
 function hasMarks(entry) {
@@ -317,8 +344,8 @@ function renderAssessmentList() {
   const list = assessmentsInOrder();
   $("#assessmentSelect").innerHTML = list.length
     ? `${ui.assessmentId ? "" : `<option value="">Choose an assessment</option>`}${list.map((a) => {
-        const marked = assessmentStudents(a).filter((s) => hasMarks(a.marks[s.student_id])).length;
-        return `<option value="${escapeHtml(a.id)}" ${a.id === ui.assessmentId ? "selected" : ""}>${escapeHtml(a.title)} \u00b7 ${escapeHtml(a.date)} \u00b7 ${escapeHtml(classLabel(state.classes[a.classKey]))} \u00b7 ${a.criteria.length} criteria \u00b7 ${marked}/${assessmentStudents(a).length} marked</option>`;
+        const saved = savedEntries(a).length;
+        return `<option value="${escapeHtml(a.id)}" ${a.id === ui.assessmentId ? "selected" : ""}>${escapeHtml(a.title)} \u00b7 ${escapeHtml(a.date)} \u00b7 ${a.criteria.length} criteria \u00b7 ${saved} saved result${saved === 1 ? "" : "s"}</option>`;
       }).join("")}`
     : `<option value="">No assessments yet: press New assessment</option>`;
 }
@@ -355,23 +382,13 @@ function renderAssessmentEditor() {
     editor.innerHTML = `<div class="panel"><p class="empty-state">Choose an assessment above, or press New assessment.</p></div>`;
     return;
   }
-  const cls = state.classes[asmt.classKey];
-  const classOptions = Object.values(state.classes).sort((a, b) => classLabel(a).localeCompare(classLabel(b)))
-    .map((c) => `<option value="${escapeHtml(c.key)}" ${c.key === asmt.classKey ? "selected" : ""}>${escapeHtml(classLabel(c))}</option>`).join("");
-  const students = cls ? cls.students : [];
   editor.innerHTML = `
     <div class="panel">
       <div class="form-grid">
         <label class="grow"><span>Title</span><input id="asmtTitle" type="text" value="${escapeHtml(asmt.title)}"></label>
         <label><span>Date</span><input id="asmtDate" type="date" value="${escapeHtml(asmt.date)}"></label>
-        <label><span>Class</span><select id="asmtClass"><option value="">Choose a class</option>${classOptions}</select></label>
       </div>
-      ${cls ? `<div class="students-pick">
-        <label class="check"><input type="radio" name="whoMarks" value="all" ${asmt.studentIds ? "" : "checked"}> Whole class (${students.length})</label>
-        <label class="check"><input type="radio" name="whoMarks" value="some" ${asmt.studentIds ? "checked" : ""}> Chosen students</label>
-        ${asmt.studentIds ? `<div class="student-checks">${students.map((s) => `<label class="check"><input type="checkbox" data-student="${escapeHtml(s.student_id)}"
-          ${asmt.studentIds.includes(s.student_id) ? "checked" : ""}> ${escapeHtml(studentName(s))}</label>`).join("")}</div>` : ""}
-      </div>` : `<p class="meta">${Object.keys(state.classes).length ? "Choose the class this assessment is for." : "Import a class list on the Classes page first."}</p>`}
+      <p class="meta">Choose the class when you mark. One assessment can be marked for as many classes as you like.</p>
       <div class="button-row" id="asmtButtons"></div>
     </div>
 
@@ -391,11 +408,9 @@ function renderAssessmentEditor() {
 
 function renderAssessmentButtons(asmt) {
   const noCriteria = asmt.criteria.length ? "" : "disabled";
-  const students = assessmentStudents(asmt);
-  const markedCount = students.filter((s) => hasMarks(asmt.marks[s.student_id])).length;
   $("#asmtButtons").innerHTML = `
-    <button id="markThis" type="button" ${noCriteria || !students.length ? "disabled" : ""}>Mark this assessment</button>
-    <button id="exportMarks" type="button" ${markedCount ? "" : "disabled"} title="${markedCount ? "" : "Mark at least one student first"}">Export marks for the database${markedCount ? ` (${markedCount} student${markedCount === 1 ? "" : "s"})` : ""}</button>
+    <button id="markThis" type="button" ${noCriteria}>Mark this assessment</button>
+    ${exportButton(asmt, "exportMarks")}
     <button id="copyAssessment" type="button">Copy</button>
     <button id="deleteAssessment" class="danger" type="button">Delete</button>`;
 }
@@ -470,24 +485,44 @@ const MARK_COLUMNS = ["assessment_id", "assessment_title", "assessment_date", "s
   "student_id", "first_name", "last_name", "rubric_set", "outcome_code", "topic_key", "topic_title", "component",
   "level", "score", "evidence_note", "comment", "exported_at"];
 
-function marksRows(asmt) {
-  const cls = state.classes[asmt.classKey] || {};
+function exportButton(asmt, id) {
+  const pending = pendingEntries(asmt).length;
+  const saved = savedEntries(asmt).length;
+  const label = pending ? `Export for the database (${pending} result${pending === 1 ? "" : "s"})`
+    : saved ? `Export all ${saved} saved results again` : "Export for the database";
+  return `<button id="${id}" type="button" data-export="${saved && !pending ? "all" : "new"}" ${saved ? "" : "disabled"}
+    title="${saved ? "" : "Save at least one result on the Mark page first"}">${label}</button>`;
+}
+
+// One row per marked criterion for each saved result: new ones only, or every saved result again
+function marksRows(asmt, which = "new") {
   const exportedAt = new Date().toISOString();
   const rows = [];
-  assessmentStudents(asmt).forEach((student) => {
-    const entry = asmt.marks[student.student_id];
-    if (!hasMarks(entry)) return;
+  (which === "all" ? savedEntries(asmt) : pendingEntries(asmt)).forEach(([studentId, entry]) => {
+    const student = studentFor(asmt, studentId) || { first_name: "", last_name: "" };
+    const cls = state.classes[entry.classKey] || entry.cls || {};
     asmt.criteria.forEach((c) => {
       const mark = entry.criteria[criterionKey(c)];
       if (!mark || !mark.level) return;
       const found = findTopic(c);
       rows.push([asmt.id, asmt.title, asmt.date, cls.subject || "", cls.year_group || "", cls.class_code || "",
-        student.student_id, student.first_name, student.last_name, c.setId, c.outcome, c.topic,
+        studentId, student.first_name, student.last_name, c.setId, c.outcome, c.topic,
         found ? found.topic.title : "", c.component, mark.level, score(found && found.set, mark.level, mark.modifier),
         mark.note || "", entry.comment || "", exportedAt]);
     });
   });
   return rows;
+}
+
+function exportMarks(asmt, which) {
+  const rows = marksRows(asmt, which);
+  if (!rows.length) return toast("No saved results to export yet");
+  const ids = new Set(rows.map((r) => r[6]));
+  const classes = [...new Set(rows.map((r) => r[5]).filter(Boolean))].join("-");
+  downloadFile(`${safeFilename(asmt.title)}-${safeFilename(classes || "marks")}-${today()}-marks.csv`, toCsv([MARK_COLUMNS, ...rows]));
+  ids.forEach((id) => { asmt.marks[id].exported = true; });
+  save();
+  toast(`Exported ${ids.size} result${ids.size === 1 ? "" : "s"}. Put the file in the marks inbox folder.`);
 }
 
 function printRubric(asmt) {
@@ -509,25 +544,65 @@ function markAssessment() {
   return state.assessments[ui.markAssessmentId];
 }
 
+// create = true means the caller is about to change this result, so it must be saved again before export
 function markEntry(asmt, studentId, create = false) {
-  if (!asmt.marks[studentId] && create) asmt.marks[studentId] = { criteria: {}, comment: "", commentEdited: false, note: "" };
-  return asmt.marks[studentId];
+  if (!asmt.marks[studentId] && create) {
+    asmt.marks[studentId] = { classKey: ui.markClassKey, criteria: {}, comment: "", commentEdited: false, note: "", saved: false };
+  }
+  const entry = asmt.marks[studentId];
+  if (entry && create) { entry.saved = false; entry.exported = false; }
+  return entry;
+}
+
+function saveResult(asmt, studentId) {
+  const entry = asmt.marks[studentId];
+  if (!hasMarks(entry)) return toast("Mark at least one criterion first");
+  const student = studentFor(asmt, studentId);
+  const cls = state.classes[entry.classKey] || {};
+  entry.student = student ? { first_name: student.first_name, last_name: student.last_name } : entry.student;
+  entry.cls = { subject: cls.subject, year_group: cls.year_group, class_code: cls.class_code };
+  entry.saved = true;
+  entry.exported = false;
+  entry.savedAt = new Date().toISOString();
+  save();
+  return true;
+}
+
+function resultStatus(entry) {
+  if (!hasMarks(entry)) return { icon: "", label: "Not marked" };
+  if (!entry.saved) return { icon: "\u270e", label: "Marked, not saved" };
+  return entry.exported ? { icon: "\u2713", label: "Saved and exported" } : { icon: "\u2713", label: "Saved, ready to export" };
 }
 
 function renderMarkSelectors() {
   const list = assessmentsInOrder();
   if (!state.assessments[ui.markAssessmentId]) ui.markAssessmentId = list[0] ? list[0].id : null;
   $("#markAssessment").innerHTML = list.length
-    ? list.map((a) => `<option value="${escapeHtml(a.id)}" ${a.id === ui.markAssessmentId ? "selected" : ""}>${escapeHtml(a.title)} (${escapeHtml(classLabel(state.classes[a.classKey]))})</option>`).join("")
+    ? list.map((a) => `<option value="${escapeHtml(a.id)}" ${a.id === ui.markAssessmentId ? "selected" : ""}>${escapeHtml(a.title)} (${escapeHtml(a.date)})</option>`).join("")
     : `<option value="">No assessments yet</option>`;
   const asmt = markAssessment();
-  const students = asmt ? assessmentStudents(asmt) : [];
-  if (!students.some((s) => s.student_id === ui.markStudentId)) ui.markStudentId = students[0] ? students[0].student_id : null;
-  $("#markStudent").innerHTML = students.length
-    ? students.map((s) => `<option value="${escapeHtml(s.student_id)}" ${s.student_id === ui.markStudentId ? "selected" : ""}>${hasMarks(asmt.marks[s.student_id]) ? "✓ " : ""}${escapeHtml(studentName(s))} (${escapeHtml(s.student_id)})</option>`).join("")
-    : `<option value="">No students: choose a class for this assessment</option>`;
-  const done = students.filter((s) => hasMarks(asmt.marks[s.student_id])).length;
-  $("#markProgress").textContent = students.length ? `${done} of ${students.length} marked` : "";
+  const classes = Object.values(state.classes).sort((a, b) => classLabel(a).localeCompare(classLabel(b)));
+  if (!state.classes[ui.markClassKey]) ui.markClassKey = asmt && state.classes[asmt.lastClassKey] ? asmt.lastClassKey : null;
+  $("#markClass").innerHTML = classes.length
+    ? `${ui.markClassKey ? "" : `<option value="">Choose a class</option>`}${classes.map((c) => {
+        const n = asmt ? savedEntries(asmt).filter(([, e]) => e.classKey === c.key).length : 0;
+        return `<option value="${escapeHtml(c.key)}" ${c.key === ui.markClassKey ? "selected" : ""}>${escapeHtml(classLabel(c))}${n ? ` (${n} saved)` : ""}</option>`;
+      }).join("")}`
+    : `<option value="">No classes: import one on the Classes page</option>`;
+  const students = classStudents(ui.markClassKey);
+  if (!students.some((s) => s.student_id === ui.markStudentId)) ui.markStudentId = null;
+  $("#studentList").innerHTML = !asmt ? "" : students.length
+    ? students.map((s) => {
+        const status = resultStatus(asmt.marks[s.student_id]);
+        return `<button type="button" class="student-item ${s.student_id === ui.markStudentId ? "active" : ""}" data-student="${escapeHtml(s.student_id)}" title="${status.label}">
+          <span class="status ${status.icon === "\u270e" ? "unsaved" : ""}">${status.icon}</span><span>${escapeHtml(studentName(s))}</span></button>`;
+      }).join("")
+    : `<p class="meta">${classes.length ? "Choose a class to see its students." : "Import a class list on the Classes page first."}</p>`;
+  const saved = asmt ? savedEntries(asmt).length : 0;
+  const pending = asmt ? pendingEntries(asmt).length : 0;
+  $("#exportBox").innerHTML = asmt ? `<strong>Ready to export</strong>
+    <span class="meta">${pending ? `${pending} result${pending === 1 ? "" : "s"} saved and not yet exported` : saved ? "Everything saved has been exported." : "Nothing saved yet."}</span>
+    ${exportButton(asmt, "exportFromMark")}` : "";
   $("#taskContext").value = asmt ? asmt.taskContext || "" : "";
 }
 
@@ -536,7 +611,7 @@ function renderMarking() {
   const asmt = markAssessment();
   const list = $("#markingList");
   if (!asmt || !ui.markStudentId) {
-    list.innerHTML = `<p class="empty-state panel">${asmt ? "This assessment has no students yet. Choose its class on the Assessments page." : "Make an assessment first."}</p>`;
+    list.innerHTML = `<p class="empty-state panel">${!asmt ? "Make an assessment first." : ui.markClassKey ? "Choose a student from the list on the left." : "Choose the class you are marking."}</p>`;
     renderComment();
     return;
   }
@@ -569,6 +644,14 @@ function renderMarking() {
     </article>`;
   }).join("");
   renderComment();
+}
+
+function saveBar(asmt) {
+  const entry = asmt.marks[ui.markStudentId];
+  const status = resultStatus(entry);
+  return `<div class="save-bar"><span class="${entry && hasMarks(entry) && !entry.saved ? "warn" : "meta"}">${status.label}</span>
+    <button type="button" id="saveResult" ${hasMarks(entry) ? "" : "disabled"}>Save result</button>
+    <button type="button" id="saveNext" class="primary" ${hasMarks(entry) ? "" : "disabled"}>Save and next student &rarr;</button></div>`;
 }
 
 function setMark(key, change) {
@@ -627,7 +710,7 @@ function topicName(item) {
 }
 
 function templateComment(asmt, studentId) {
-  const student = assessmentStudents(asmt).find((s) => s.student_id === studentId);
+  const student = studentFor(asmt, studentId);
   const items = markedItems(asmt, studentId);
   if (!student || !items.length) return "";
   const first = student.first_name || "This student";
@@ -666,7 +749,7 @@ function templateComment(asmt, studentId) {
 }
 
 function aiPrompt(asmt, studentId) {
-  const student = assessmentStudents(asmt).find((s) => s.student_id === studentId);
+  const student = studentFor(asmt, studentId);
   const items = markedItems(asmt, studentId);
   if (!student || !items.length) return "";
   const entry = asmt.marks[studentId] || {};
@@ -700,6 +783,7 @@ function renderComment() {
   $("#commentOutput").value = entry ? entry.comment || "" : "";
   $("#teacherNote").value = entry ? entry.note || "" : "";
   $("#generateAi").hidden = !state.settings.ai.enabled;
+  $("#saveBox").innerHTML = asmt && ui.markStudentId && asmt.criteria.length ? saveBar(asmt) : "";
 }
 
 async function callAi(prompt) {
@@ -756,13 +840,6 @@ $("#assessmentEditor").addEventListener("change", (event) => {
   const t = event.target;
   if (t.id === "asmtTitle") updateAssessment((a) => { a.title = t.value.trim() || "Untitled assessment"; });
   else if (t.id === "asmtDate") updateAssessment((a) => { a.date = t.value || today(); });
-  else if (t.id === "asmtClass") updateAssessment((a) => { a.classKey = t.value; a.studentIds = null; });
-  else if (t.name === "whoMarks") updateAssessment((a) => { a.studentIds = t.value === "all" ? null : []; });
-  else if (t.dataset.student) updateAssessment((a) => {
-    const ids = new Set(a.studentIds || []);
-    if (t.checked) ids.add(t.dataset.student); else ids.delete(t.dataset.student);
-    a.studentIds = [...ids];
-  });
   else if (t.dataset.pick) updateAssessment((a) => {
     const [setId, outcome, topic, component] = t.dataset.pick.split("|");
     if (t.checked) a.criteria.push({ setId, outcome, topic, component, label: "" });
@@ -799,14 +876,12 @@ $("#assessmentEditor").addEventListener("click", (event) => {
     downloadFile(`${safeFilename(asmt.title)}-${ranged ? "ranged" : "simple"}-canvas-rubric.csv`, canvasRubric(asmt, ranged));
     toast("Canvas rubric downloaded");
   } else if (t.id === "exportMarks") {
-    const rows = marksRows(asmt);
-    if (!rows.length) return toast("No marks to export yet");
-    const cls = state.classes[asmt.classKey];
-    downloadFile(`${safeFilename(asmt.title)}-${safeFilename(classLabel(cls))}-${asmt.date}-marks.csv`, toCsv([MARK_COLUMNS, ...rows]));
-    const students = new Set(rows.map((r) => r[6])).size;
-    toast(`Exported ${students} student${students === 1 ? "" : "s"}. Put the file in the marks inbox folder.`);
+    exportMarks(asmt, t.dataset.export);
+    renderAssessmentList();
+    renderRubricPreview();
   } else if (t.id === "markThis") {
     ui.markAssessmentId = asmt.id;
+    ui.markClassKey = null;
     ui.markStudentId = null;
     showView("mark");
   } else if (t.id === "copyAssessment") {
@@ -828,15 +903,41 @@ $("#assessmentEditor").addEventListener("click", (event) => {
 });
 
 // Marking
-$("#markAssessment").addEventListener("change", (event) => { ui.markAssessmentId = event.target.value; ui.markStudentId = null; renderMarking(); });
-$("#markStudent").addEventListener("change", (event) => { ui.markStudentId = event.target.value; renderMarking(); });
+$("#markAssessment").addEventListener("change", (event) => { ui.markAssessmentId = event.target.value; ui.markClassKey = null; ui.markStudentId = null; renderMarking(); });
+$("#markClass").addEventListener("change", (event) => {
+  ui.markClassKey = event.target.value || null;
+  ui.markStudentId = null;
+  const asmt = markAssessment();
+  if (asmt && ui.markClassKey) { asmt.lastClassKey = ui.markClassKey; save(); }
+  renderMarking();
+});
+$("#studentList").addEventListener("click", (event) => {
+  const item = event.target.closest("[data-student]");
+  if (!item) return;
+  ui.markStudentId = item.dataset.student;
+  renderMarking();
+});
+$("#saveBox").addEventListener("click", (event) => {
+  const t = event.target.closest("button");
+  if (!t || t.disabled || !markAssessment()) return;
+  if (!saveResult(markAssessment(), ui.markStudentId)) return;
+  toast("Result saved. It is ready to export.");
+  if (t.id === "saveNext") stepStudent(1);
+  else renderMarking();
+});
+$("#exportBox").addEventListener("click", (event) => {
+  const t = event.target.closest("button");
+  if (!t || t.disabled || !markAssessment()) return;
+  exportMarks(markAssessment(), t.dataset.export);
+  renderMarking();
+});
 
 function stepStudent(dir) {
   const asmt = markAssessment();
   if (!asmt) return;
-  const students = assessmentStudents(asmt);
+  const students = classStudents(ui.markClassKey);
   const i = students.findIndex((s) => s.student_id === ui.markStudentId);
-  const next = students[i + dir];
+  const next = students[i < 0 ? 0 : i + dir];
   if (next) { ui.markStudentId = next.student_id; renderMarking(); window.scrollTo(0, 0); }
 }
 $("#prevStudent").addEventListener("click", () => stepStudent(-1));
@@ -952,8 +1053,8 @@ $("#classFile").addEventListener("change", async (event) => {
 $("#classList").addEventListener("click", (event) => {
   const key = event.target.dataset.removeClass;
   if (!key) return;
-  const used = Object.values(state.assessments).filter((a) => a.classKey === key).length;
-  if (!confirm(`Remove ${classLabel(state.classes[key])}?${used ? ` ${used} assessment(s) use it and will show no students until it is imported again; their marks are kept.` : ""}`)) return;
+  const used = Object.values(state.assessments).filter((a) => Object.values(a.marks).some((e) => e.classKey === key)).length;
+  if (!confirm(`Remove ${classLabel(state.classes[key])}?${used ? ` ${used} assessment(s) have marks for it. The marks are kept and can still be exported.` : ""}`)) return;
   delete state.classes[key];
   save();
   renderClasses();
