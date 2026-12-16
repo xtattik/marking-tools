@@ -315,14 +315,12 @@ function assessmentsInOrder() {
 
 function renderAssessmentList() {
   const list = assessmentsInOrder();
-  $("#assessmentList").innerHTML = list.length
-    ? list.map((a) => {
+  $("#assessmentSelect").innerHTML = list.length
+    ? `${ui.assessmentId ? "" : `<option value="">Choose an assessment</option>`}${list.map((a) => {
         const marked = assessmentStudents(a).filter((s) => hasMarks(a.marks[s.student_id])).length;
-        return `<button type="button" class="list-item ${a.id === ui.assessmentId ? "active" : ""}" data-assessment="${escapeHtml(a.id)}">
-          <strong>${escapeHtml(a.title)}</strong><span class="meta">${escapeHtml(a.date)} · ${escapeHtml(classLabel(state.classes[a.classKey]))}</span>
-          <span class="meta">${a.criteria.length} criteria · ${marked}/${assessmentStudents(a).length} marked</span></button>`;
-      }).join("")
-    : `<p class="empty-state">No assessments yet.</p>`;
+        return `<option value="${escapeHtml(a.id)}" ${a.id === ui.assessmentId ? "selected" : ""}>${escapeHtml(a.title)} \u00b7 ${escapeHtml(a.date)} \u00b7 ${escapeHtml(classLabel(state.classes[a.classKey]))} \u00b7 ${a.criteria.length} criteria \u00b7 ${marked}/${assessmentStudents(a).length} marked</option>`;
+      }).join("")}`
+    : `<option value="">No assessments yet: press New assessment</option>`;
 }
 
 function criterionKey(c) {
@@ -354,57 +352,87 @@ function renderAssessmentEditor() {
   const asmt = state.assessments[ui.assessmentId];
   const editor = $("#assessmentEditor");
   if (!asmt) {
-    editor.innerHTML = `<p class="empty-state">Choose an assessment on the left, or press New.</p>`;
+    editor.innerHTML = `<div class="panel"><p class="empty-state">Choose an assessment above, or press New assessment.</p></div>`;
     return;
   }
   const cls = state.classes[asmt.classKey];
   const classOptions = Object.values(state.classes).sort((a, b) => classLabel(a).localeCompare(classLabel(b)))
     .map((c) => `<option value="${escapeHtml(c.key)}" ${c.key === asmt.classKey ? "selected" : ""}>${escapeHtml(classLabel(c))}</option>`).join("");
   const students = cls ? cls.students : [];
-  const noCriteria = asmt.criteria.length ? "" : "disabled";
-  const markedCount = assessmentStudents(asmt).filter((s) => hasMarks(asmt.marks[s.student_id])).length;
   editor.innerHTML = `
-    <div class="form-grid">
-      <label class="grow"><span>Title</span><input id="asmtTitle" type="text" value="${escapeHtml(asmt.title)}"></label>
-      <label><span>Date</span><input id="asmtDate" type="date" value="${escapeHtml(asmt.date)}"></label>
-      <label><span>Class</span><select id="asmtClass"><option value="">Choose a class</option>${classOptions}</select></label>
-    </div>
-    ${cls ? `<div class="students-pick">
-      <label class="check"><input type="radio" name="whoMarks" value="all" ${asmt.studentIds ? "" : "checked"}> Whole class (${students.length})</label>
-      <label class="check"><input type="radio" name="whoMarks" value="some" ${asmt.studentIds ? "checked" : ""}> Chosen students</label>
-      ${asmt.studentIds ? `<div class="student-checks">${students.map((s) => `<label class="check"><input type="checkbox" data-student="${escapeHtml(s.student_id)}"
-        ${asmt.studentIds.includes(s.student_id) ? "checked" : ""}> ${escapeHtml(studentName(s))}</label>`).join("")}</div>` : ""}
-    </div>` : `<p class="meta">${Object.keys(state.classes).length ? "Choose the class this assessment is for." : "Import a class list on the Classes page first."}</p>`}
-
-    <h3>Rubric for this assessment (${asmt.criteria.length} criteria)</h3>
-    ${asmt.criteria.length ? `<table class="data-table criteria-table"><thead><tr><th>Outcome</th><th>Topic</th><th>Part</th><th>Name in Canvas and exports <span class="meta">(optional)</span></th><th></th></tr></thead><tbody>
-      ${asmt.criteria.map((c, i) => {
-        const found = findTopic(c);
-        return `<tr><td><span class="code-pill">${escapeHtml(c.outcome)}</span></td>
-          <td>${escapeHtml(found ? found.topic.title : `${c.topic} (rubric not installed)`)}<div class="meta">${escapeHtml(found ? found.set.name : c.setId)}</div></td>
-          <td>${componentLabels(c.setId)[c.component]}</td>
-          <td><input type="text" data-label="${i}" value="${escapeHtml(c.label || "")}" placeholder="${escapeHtml(criterionName({ ...c, label: "" }))}"></td>
-          <td class="row-buttons"><button type="button" data-move="${i}" data-dir="-1" title="Move up">↑</button><button type="button" data-move="${i}" data-dir="1" title="Move down">↓</button>
-          <button type="button" data-unpick="${i}" title="Remove">✕</button></td></tr>`;
-      }).join("")}</tbody></table>` : `<p class="meta">Tick Knowledge and/or Application for each topic below. You can mix topics from different rubric sets.</p>`}
-
-    <div class="button-row">
-      <button id="printRubric" type="button" ${noCriteria}>Print rubric</button>
-      <button id="canvasSimple" type="button" ${noCriteria}>Canvas rubric (simple)</button>
-      <button id="canvasRanged" type="button" ${noCriteria}>Canvas rubric (ranged)</button>
-      <button id="markThis" type="button" ${noCriteria || !students.length ? "disabled" : ""}>Mark this assessment</button>
-      <button id="exportMarks" type="button" ${markedCount ? "" : "disabled"} title="${markedCount ? "" : "Mark at least one student first"}">Export marks for the database${markedCount ? ` (${markedCount} student${markedCount === 1 ? "" : "s"})` : ""}</button>
-      <button id="copyAssessment" type="button">Copy</button>
-      <button id="deleteAssessment" class="danger" type="button">Delete</button>
+    <div class="panel">
+      <div class="form-grid">
+        <label class="grow"><span>Title</span><input id="asmtTitle" type="text" value="${escapeHtml(asmt.title)}"></label>
+        <label><span>Date</span><input id="asmtDate" type="date" value="${escapeHtml(asmt.date)}"></label>
+        <label><span>Class</span><select id="asmtClass"><option value="">Choose a class</option>${classOptions}</select></label>
+      </div>
+      ${cls ? `<div class="students-pick">
+        <label class="check"><input type="radio" name="whoMarks" value="all" ${asmt.studentIds ? "" : "checked"}> Whole class (${students.length})</label>
+        <label class="check"><input type="radio" name="whoMarks" value="some" ${asmt.studentIds ? "checked" : ""}> Chosen students</label>
+        ${asmt.studentIds ? `<div class="student-checks">${students.map((s) => `<label class="check"><input type="checkbox" data-student="${escapeHtml(s.student_id)}"
+          ${asmt.studentIds.includes(s.student_id) ? "checked" : ""}> ${escapeHtml(studentName(s))}</label>`).join("")}</div>` : ""}
+      </div>` : `<p class="meta">${Object.keys(state.classes).length ? "Choose the class this assessment is for." : "Import a class list on the Classes page first."}</p>`}
+      <div class="button-row" id="asmtButtons"></div>
     </div>
 
-    <h3>Add criteria from the rubric sets</h3>
-    <div class="form-grid">
-      <label><span>Rubric set</span><select id="setFilter"><option value="">All rubric sets</option>
-        ${setsInOrder().map((s) => `<option value="${escapeHtml(s.id)}" ${s.id === ui.setFilter ? "selected" : ""}>${escapeHtml(s.name)}</option>`).join("")}</select></label>
-      <label class="grow"><span>Search</span><input id="pickSearch" type="search" value="${escapeHtml(ui.search)}" placeholder="Outcome code, topic or words"></label>
+    <div class="builder">
+      <aside class="panel picker-panel">
+        <h3>Outcomes</h3>
+        <label><span>Rubric set</span><select id="setFilter"><option value="">All rubric sets</option>
+          ${setsInOrder().map((s) => `<option value="${escapeHtml(s.id)}" ${s.id === ui.setFilter ? "selected" : ""}>${escapeHtml(s.name)}</option>`).join("")}</select></label>
+        <label><span>Search</span><input id="pickSearch" type="search" value="${escapeHtml(ui.search)}" placeholder="Outcome code, topic or words"></label>
+        <p class="meta">Tick a part for each topic. You can mix topics from different rubric sets.</p>
+        <div id="picker" class="picker">${renderPicker(asmt)}</div>
+      </aside>
+      <div class="panel preview-panel" id="rubricPreview"></div>
+    </div>`;
+  renderRubricPreview();
+}
+
+function renderAssessmentButtons(asmt) {
+  const noCriteria = asmt.criteria.length ? "" : "disabled";
+  const students = assessmentStudents(asmt);
+  const markedCount = students.filter((s) => hasMarks(asmt.marks[s.student_id])).length;
+  $("#asmtButtons").innerHTML = `
+    <button id="markThis" type="button" ${noCriteria || !students.length ? "disabled" : ""}>Mark this assessment</button>
+    <button id="exportMarks" type="button" ${markedCount ? "" : "disabled"} title="${markedCount ? "" : "Mark at least one student first"}">Export marks for the database${markedCount ? ` (${markedCount} student${markedCount === 1 ? "" : "s"})` : ""}</button>
+    <button id="copyAssessment" type="button">Copy</button>
+    <button id="deleteAssessment" class="danger" type="button">Delete</button>`;
+}
+
+// The whole rubric, built up as criteria are ticked: one row of level descriptors per criterion
+function renderRubricPreview() {
+  const asmt = state.assessments[ui.assessmentId];
+  if (!asmt || !$("#rubricPreview")) return;
+  renderAssessmentButtons(asmt);
+  const noCriteria = asmt.criteria.length ? "" : "disabled";
+  const blocks = asmt.criteria.map((c, i) => {
+    const found = findTopic(c);
+    const levels = levelsFor(found && found.set);
+    return `<div class="rubric-criterion">
+      <div class="criterion-head">
+        <span class="code-pill">${escapeHtml(c.outcome)}</span>
+        <div class="grow"><strong>${escapeHtml(found ? found.topic.title : `${c.topic} (rubric not installed)`)}</strong> · ${escapeHtml(componentLabels(c.setId)[c.component] || c.component)}
+          <div class="meta">${escapeHtml(found ? `${found.outcome.statement} (${found.set.name})` : c.setId)}</div></div>
+        <span class="row-buttons"><button type="button" data-move="${i}" data-dir="-1" title="Move up">↑</button><button type="button" data-move="${i}" data-dir="1" title="Move down">↓</button>
+          <button type="button" data-unpick="${i}" title="Remove">✕</button></span>
+      </div>
+      <label class="criterion-name"><span>Name in Canvas and exports <span class="meta">(optional)</span></span>
+        <input type="text" data-label="${i}" value="${escapeHtml(c.label || "")}" placeholder="${escapeHtml(criterionName({ ...c, label: "" }))}"></label>
+      <div class="rubric-scroll"><table class="rubric-grid"><thead><tr>${levels.map((l) => `<th>${escapeHtml(l.name)}</th>`).join("")}</tr></thead>
+        <tbody><tr>${levels.map((l) => `<td><ul>${(found ? found.bullets[l.key] || [] : []).map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul></td>`).join("")}</tr></tbody></table></div>
+    </div>`;
+  }).join("");
+  $("#rubricPreview").innerHTML = `
+    <div class="panel-heading">
+      <div><h3>${escapeHtml(asmt.title)}</h3><span class="meta">${asmt.criteria.length} criteria</span></div>
+      <div class="button-row">
+        <button id="printRubric" type="button" ${noCriteria}>Print rubric</button>
+        <button id="canvasSimple" type="button" ${noCriteria}>Canvas rubric (simple)</button>
+        <button id="canvasRanged" type="button" ${noCriteria}>Canvas rubric (ranged)</button>
+      </div>
     </div>
-    <div id="picker" class="picker">${renderPicker(asmt)}</div>`;
+    ${blocks || `<p class="empty-state">Your assessment rubric will appear here as you tick outcomes on the left.</p>`}`;
 }
 
 function updateAssessment(mutate, rerender = true) {
@@ -413,10 +441,9 @@ function updateAssessment(mutate, rerender = true) {
   mutate(asmt);
   asmt.updated = new Date().toISOString();
   save();
-  if (rerender) {
-    renderAssessmentList();
-    renderAssessmentEditor();
-  }
+  renderAssessmentList();
+  if (rerender === "preview") renderRubricPreview();
+  else if (rerender) renderAssessmentEditor();
 }
 
 // ---------------------------------------------------------------- exports
@@ -719,10 +746,8 @@ $("#newAssessment").addEventListener("click", () => {
   $("#asmtTitle").select();
 });
 
-$("#assessmentList").addEventListener("click", (event) => {
-  const item = event.target.closest("[data-assessment]");
-  if (!item) return;
-  ui.assessmentId = item.dataset.assessment;
+$("#assessmentSelect").addEventListener("change", (event) => {
+  ui.assessmentId = event.target.value || null;
   renderAssessmentList();
   renderAssessmentEditor();
 });
@@ -742,8 +767,8 @@ $("#assessmentEditor").addEventListener("change", (event) => {
     const [setId, outcome, topic, component] = t.dataset.pick.split("|");
     if (t.checked) a.criteria.push({ setId, outcome, topic, component, label: "" });
     else a.criteria = a.criteria.filter((c) => criterionKey(c) !== t.dataset.pick);
-  });
-  else if (t.dataset.label !== undefined) updateAssessment((a) => { a.criteria[Number(t.dataset.label)].label = t.value; });
+  }, "preview");
+  else if (t.dataset.label !== undefined) updateAssessment((a) => { a.criteria[Number(t.dataset.label)].label = t.value; }, "preview");
   else if (t.id === "setFilter") { ui.setFilter = t.value; $("#picker").innerHTML = renderPicker(state.assessments[ui.assessmentId]); }
 });
 
@@ -757,12 +782,14 @@ $("#assessmentEditor").addEventListener("click", (event) => {
   const t = event.target.closest("button");
   if (!t) return;
   const asmt = state.assessments[ui.assessmentId];
-  if (t.dataset.unpick !== undefined) updateAssessment((a) => { a.criteria.splice(Number(t.dataset.unpick), 1); });
-  else if (t.dataset.move !== undefined) updateAssessment((a) => {
+  if (t.dataset.unpick !== undefined) {
+    updateAssessment((a) => { a.criteria.splice(Number(t.dataset.unpick), 1); }, "preview");
+    $("#picker").innerHTML = renderPicker(asmt);
+  } else if (t.dataset.move !== undefined) updateAssessment((a) => {
     const i = Number(t.dataset.move), j = i + Number(t.dataset.dir);
     if (j < 0 || j >= a.criteria.length) return;
     [a.criteria[i], a.criteria[j]] = [a.criteria[j], a.criteria[i]];
-  });
+  }, "preview");
   else if (t.id === "printRubric") {
     if (!asmt.criteria.length) return toast("Add criteria first");
     printRubric(asmt);

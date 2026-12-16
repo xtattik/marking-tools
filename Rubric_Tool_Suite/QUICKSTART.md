@@ -14,9 +14,9 @@ Do steps 3 and 4 again whenever the rubrics or your classes change. Your marks a
 
 ## Make an assessment
 
-1. **Assessments** page: press **New**.
+1. **Assessments** page: press **New assessment**. To open an older assessment, pick it from the **Assessment** list at the top.
 2. Give it a title and date, and choose the class. Keep **Whole class** ticked, or choose **Chosen students** and tick the students.
-3. Under **Add criteria from the rubric sets**, choose a rubric set, search for a topic (for example *forces*), and tick **Knowledge**, **Application** or both. You can add topics from more than one rubric set.
+3. In **Outcomes** on the left, choose a rubric set, search for a topic (for example *forces*), and tick **Knowledge**, **Application** or both. The whole rubric builds up on the right as you tick, with every level for each criterion. You can add topics from more than one rubric set, and reorder or remove criteria with the arrows and the cross.
 4. Optional: type a shorter name for a criterion. This name is what students see in Canvas.
 5. To put the rubric in Canvas, press **Canvas rubric (simple)** and import the downloaded file into the Canvas assignment's rubric. Press **Print rubric** for a paper copy.
 

@@ -24,16 +24,11 @@
     <main>
       <!-- Assessments: build a rubric from the base sets, pick the class or students, export to Canvas or the database -->
       <section id="assessmentsView" class="view active">
-        <div class="split">
-          <aside class="panel list-panel">
-            <div class="panel-heading">
-              <h2>Assessments</h2>
-              <button id="newAssessment" class="primary" type="button">New</button>
-            </div>
-            <div id="assessmentList" class="item-list"></div>
-          </aside>
-          <div id="assessmentEditor" class="panel editor"></div>
+        <div class="panel asmt-bar">
+          <label class="grow"><span>Assessment</span><select id="assessmentSelect"></select></label>
+          <button id="newAssessment" class="primary" type="button">New assessment</button>
         </div>
+        <div id="assessmentEditor"></div>
       </section>
 
       <!-- Mark: one student at a time, saved on every click -->

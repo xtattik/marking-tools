@@ -71,7 +71,7 @@ label.check { flex-direction: row; align-items: center; gap: 6px; margin: 0; fon
 .students-pick { display: flex; gap: 14px; flex-wrap: wrap; margin: 6px 0 4px; }
 .student-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; width: 100%; }
 
-.picker { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.picker { max-height: calc(100vh - 330px); min-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 .set-block > summary { font-weight: 700; cursor: pointer; padding: 6px 4px; }
 .outcome-block { border-top: 1px solid var(--line); padding: 8px 4px; }
 .outcome-head { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; font-size: 14px; }
@@ -120,3 +120,26 @@ label.check { flex-direction: row; align-items: center; gap: 6px; margin: 0; fon
   .comment-panel { position: static; }
 }
 [hidden] { display: none !important; }
+
+/* Assessments: picker on the left, the whole rubric building up on the right */
+.asmt-bar { display: flex; gap: 12px; align-items: flex-end; }
+.asmt-bar label { margin: 0; }
+.builder { display: grid; grid-template-columns: 360px 1fr; gap: 14px; align-items: start; }
+.picker-panel { position: sticky; top: 10px; }
+.picker-panel .topic-row { flex-wrap: wrap; gap: 2px 14px; }
+.picker-panel .topic-row > span { flex-basis: 100%; }
+.picker-panel h3 { margin-top: 0; }
+.preview-panel { min-width: 0; }
+.rubric-criterion { border-top: 1px solid var(--line); padding: 12px 0; }
+.criterion-head { display: flex; gap: 10px; align-items: flex-start; }
+.criterion-name { max-width: 520px; margin: 8px 0; }
+.rubric-scroll { overflow-x: auto; }
+.rubric-grid { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.rubric-grid th { background: var(--accent-soft); color: var(--accent); text-align: left; padding: 6px 8px; border: 1px solid var(--line); }
+.rubric-grid td { vertical-align: top; padding: 6px 8px; border: 1px solid var(--line); }
+.rubric-grid ul { margin: 0; padding-left: 16px; }
+.rubric-grid li { margin-bottom: 3px; }
+@media (max-width: 1100px) {
+  .builder { grid-template-columns: 1fr; }
+  .picker-panel { position: static; }
+}
