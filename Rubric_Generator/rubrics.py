@@ -3,6 +3,8 @@
     python rubrics.py site <course folder> [--no-pdf]     website blocks (and PDFs) from course.yaml's site settings
     python rubrics.py pdf <course folder>                 PDFs only, from course.yaml's pdfs list
     python rubrics.py workbook <course folder> <name>     the Excel workbook defined in <course folder>/workbooks/<name>.yaml
+    python rubrics.py library <course folder> [out folder] rubric library files for the Rubric Tool Suite and marks database
+                                                          (default out folder: <course folder>/out/library)
 """
 import subprocess
 import sys
@@ -12,10 +14,11 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from builder import course as course_mod, publish, workbook  # noqa: E402
+from builder import course as course_mod, library, publish, workbook  # noqa: E402
 from builder.model import RubricError  # noqa: E402
 
-USAGE = 'usage: rubrics.py site <course folder> [--no-pdf] | pdf <course folder> | workbook <course folder> <name>'
+USAGE = ('usage: rubrics.py site <course folder> [--no-pdf] | pdf <course folder> | workbook <course folder> <name>'
+         ' | library <course folder> [out folder]')
 
 
 def _workbook(course, name):
@@ -39,13 +42,17 @@ def _workbook(course, name):
 def main(argv):
     argv = list(argv)
     command = argv[0] if argv else None
-    if command not in ('site', 'pdf', 'workbook') or len(argv) < 2 or (command == 'workbook' and len(argv) != 3):
+    if (command not in ('site', 'pdf', 'workbook', 'library') or len(argv) < 2 or (command == 'workbook' and len(argv) != 3)
+            or (command == 'library' and len(argv) > 3)):
         print(USAGE, file=sys.stderr)
         return 1
     try:
         course = course_mod.load_course(Path(argv[1]))
         if command == 'workbook':
             return _workbook(course, argv[2])
+        if command == 'library':
+            library.build_library(course, argv[2] if len(argv) == 3 else None, log=print)
+            return 0
         if command == 'site':
             publish.build_site(course, pdf='--no-pdf' not in argv[2:], log=print)
         else:

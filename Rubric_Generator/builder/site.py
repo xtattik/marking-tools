@@ -55,7 +55,7 @@ def render_sheets_markdown(sheets, ladder, pdf_href=None):
             tab = f'{info["name"]} · {info["caption"]}' if ladder.get('show_captions', True) else info['name']
             out.append(f'    === "{tab}"\n')
             for row in ROWS:
-                out.append(f'        **{ROW_TITLES[row]}**\n')
+                out.append(f'        **{ladder.get("rows", ROW_TITLES)[row]}**\n')
                 out.extend(f'        - {escape(b.text)}' for b in sheet.cells[(key, row)])
                 out.append('')
         out.append('')
@@ -139,7 +139,7 @@ def render_print_html(title, sheets, ladder, intro, front=None):
         for row in ROWS:
             cells = ''.join(
                 '<td><ul>' + ''.join(f'<li>{escape_html(b.text)}</li>' for b in sheet.cells[(key, row)]) + '</ul></td>' for key in LEVELS)
-            parts.append(f'<tr><td class="label">{ROW_TITLES[row]}</td>{cells}</tr>')
+            parts.append(f'<tr><td class="label">{escape_html(ladder.get("rows", ROW_TITLES)[row])}</td>{cells}</tr>')
         parts.append('</tbody></table></section>')
     parts.append('</body></html>')
     return ''.join(parts)

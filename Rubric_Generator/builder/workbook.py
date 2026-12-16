@@ -88,10 +88,11 @@ def _text_row(ws, row, text, size=10, bold=False, fill=None, italic=False):
     ws.row_dimensions[row].height = merged_height(text, size + 5)
 
 
-def _body_rows(ws, first_row, sheet):
+def _body_rows(ws, first_row, sheet, ladder=None):
+    labels = (ladder or {}).get('rows', ROW_LABELS)
     for offset, row in enumerate(ROWS):
         r = first_row + offset
-        label = ws.cell(r, 1, ROW_LABELS[row])
+        label = ws.cell(r, 1, labels[row])
         label.font = Font(name='Calibri', size=10, bold=True, color=INK)
         label.alignment = Alignment(wrap_text=True, vertical='top')
         label.fill = PatternFill('solid', start_color='F2F2F2')
@@ -137,7 +138,7 @@ def add_skills_sheet(wb, skills, ladder):
         if index:
             ws.row_breaks.append(Break(id=row - 1))   # each skill starts a fresh page, so a skill is never split
         _text_row(ws, row, f'{skill.outcome}{DOT}{skill.title}: a student {skill.statement}', size=11, bold=True, fill='E7E6E6')
-        _body_rows(ws, row + 1, skill)
+        _body_rows(ws, row + 1, skill, ladder)
         row += 3
     _page_setup(ws, '3:4', 'B5')
     return ws
@@ -151,7 +152,7 @@ def add_topic_sheet(wb, sheet, ladder, skill_titles):
     used = ', '.join(skill_titles[s] for s in sheet.skills) or 'none listed'
     _text_row(ws, 4, f'Working scientifically skills used: {used}')
     _header_rows(ws, 5, ladder)
-    _body_rows(ws, 7, sheet)
+    _body_rows(ws, 7, sheet, ladder)
     _page_setup(ws, '5:6', 'B7')
     return ws
 
